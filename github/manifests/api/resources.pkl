@@ -417,6 +417,30 @@ types: List<resources.ResourceTypeDefinition> = List(
     })
   },
   new resources.ResourceTypeDefinition {
+    name = "Branch"
+    activeVersion = "v1"
+    doc = "A branch of a repository."
+    versions = List(new resources.ResourceTypeVersion {
+      version = "v1"
+      served = true
+      actions = List(
+        new resources.Action {
+          name = "List"
+          privilege = "Read"
+          effect = "Stateless"
+          idempotent = true
+          doc = "List branches (name, commit sha), paginated with per_page/page."
+          openApiMapping = new resources.OpenApiMapping { operationId = "listBranches" }
+        }
+      )
+      presetRoles = List(new resources.Role {
+        name = "user"
+        permissions = List("Read")
+        description = "Read branches through the GitHub connector."
+      })
+    })
+  },
+  new resources.ResourceTypeDefinition {
     name = "CheckRun"
     activeVersion = "v1"
     doc = "A CI check run reported on a commit (GitHub Actions or another checks app)."

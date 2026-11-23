@@ -678,6 +678,36 @@ paths:
         "404":
           description: Blob not found.
 
+  /repos/{owner}/{repo}/branches:
+    get:
+      operationId: listBranches
+      summary: List branches
+      parameters:
+        - $ref: "#/components/parameters/Owner"
+        - $ref: "#/components/parameters/Repo"
+        - $ref: "#/components/parameters/PerPage"
+        - $ref: "#/components/parameters/Page"
+      responses:
+        "200":
+          description: One page of branches.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    name:
+                      type: string
+                    commit:
+                      type: object
+                      properties:
+                        sha:
+                          type: string
+                    protected:
+                      type: boolean
+        "404":
+          description: Repository not found.
   /repos/{owner}/{repo}/commits:
     get:
       operationId: listCommits
