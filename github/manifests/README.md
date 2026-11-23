@@ -1,11 +1,11 @@
 # GitHub connector
 
 Tangram OS ConnectorApp for the GitHub REST API. Proxies exactly one upstream host (`https://api.github.com`, pinned — not overridable at install,
-so GitHub Enterprise Server is not supported) and exposes the repositories, issues, pull requests, code, and Actions runs visible to the OAuth
+so GitHub Enterprise Server is not supported) and exposes the repositories, issues, pull requests, code, commits, check runs, and Actions runs visible to the OAuth
 connection as agent tools. Every request carries `Accept: application/vnd.github+json` and `X-GitHub-Api-Version: 2022-11-28`.
 
 Every call runs as the connected GitHub user: the tools see exactly the repositories that user can see, and writes (issues, comments, PRs,
-reviews, re-runs) appear under that user's name.
+reviews, branches, commits, re-runs) appear under that user's name.
 
 ## Agent tools
 
@@ -30,6 +30,15 @@ reviews, re-runs) appear under that user's name.
 | `github_get_content` | `Content.Get` | **Top-level names only** (`README.md`, `src`) — see Notes. |
 | `github_get_tree` | `Tree.Get` | Repo file listing; `recursive=1` walks everything in one call. |
 | `github_get_blob` | `Blob.Get` | File content by blob sha (base64). |
+| `github_create_blob` | `Blob.Create` | Store file content (`utf-8` or `base64`); returns the blob sha. |
+| `github_create_tree` | `Tree.Create` | Entries `{path, mode, type, sha}` on `base_tree`; `sha: null` deletes a path. |
+| `github_list_commit` | `Commit.List` | Newest first from `sha`; `path` filters to commits touching a file. |
+| `github_get_commit` | `Commit.Get` | Message, author, tree, parents, changed files. |
+| `github_compare_commit` | `Commit.Compare` | `basehead` = `BASE...HEAD`; ahead/behind, merge base, commits, files. |
+| `github_create_commit` | `Commit.Create` | From a tree sha + parents; on no branch until a ref points at it. |
+| `github_get_gitref` | `GitRef.Get` | Resolve `heads/main` / `tags/v1` to a sha. |
+| `github_create_gitref` | `GitRef.Create` | New branch/tag (`refs/heads/...`) at a commit sha; fails if it exists. |
+| `github_list_checkrun` | `CheckRun.List` | CI check runs on a commit: `status`, `conclusion`. |
 | `github_list_workflowrun` | `WorkflowRun.List` | Actions runs, newest first; filter by `branch`, `status`, `event`. |
 | `github_rerun_workflowrun` | `WorkflowRun.Rerun` | **Confirmation-gated** (irreversible: repeats tests/deploys and uses Actions minutes). |
 
@@ -81,8 +90,8 @@ offers a *Request* / *Grant* button per org).
 Classic OAuth App scopes are coarse:
 
 - `repo` — required to see private repositories at all, and the only OAuth App scope that permits writing issues, comments, PRs, reviews, and
-  workflow re-runs. GitHub OAuth Apps have no narrower write scope, so the token can also push code — the connector simply exposes no action that
-  does; every write action it does expose is confirmation-gated.
+  workflow re-runs. GitHub OAuth Apps have no narrower write scope. The connector can create new branches (blob/tree/commit/ref actions) but
+  exposes no action that moves or deletes an existing ref, so it cannot rewrite existing branches.
 - `read:org` — org membership, so org-owned repositories show up in listings.
 
 ### Token lifetime and revocation
@@ -101,6 +110,9 @@ GitHub echoes granted scopes comma-separated (`"read:org,repo"`); Tangram parses
   header (`rel="next"`); a page shorter than `per_page` is the last one. Search reaches at most the first 1000 results.
 - **Rate limits:** 5,000 requests/hour per user token; search has its own budget (30/minute for issues, 10/minute for code). Exceeding returns 403
   or 429 with `x-ratelimit-reset`.
+- **Pushing a branch:** `github_get_gitref` (base sha) → `github_get_commit` (tree sha) → `github_create_blob` per changed file →
+  `github_create_tree` (`base_tree` = that tree) → `github_create_commit` (`parents` = [base sha]) → `github_create_gitref`
+  (`refs/heads/<new-branch>`) → `github_create_pullrequest`. Nothing is visible on GitHub until the ref is created.
 - **Reading files:** the platform escapes `/` inside path parameters (`%2F`) so a value stays one URL segment, and GitHub's contents endpoint answers
   404 for an escaped nested path. `github_get_content` is therefore modeled for top-level names only. For nested files, call `github_get_tree`
   (`tree_sha` = branch name or commit sha, `recursive=1`) to find the file's blob sha, or `github_code_search`, then `github_get_blob`. Branch names
