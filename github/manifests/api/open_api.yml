@@ -719,9 +719,11 @@ paths:
         - $ref: "#/components/parameters/Owner"
         - $ref: "#/components/parameters/Repo"
         - $ref: "#/components/parameters/CommitRef"
+        - $ref: "#/components/parameters/PerPage"
+        - $ref: "#/components/parameters/Page"
       responses:
         "200":
-          description: The commit, with its changed files.
+          description: The commit, with one page of its changed files (up to 3,000 in total).
           content:
             application/json:
               schema:
@@ -1514,7 +1516,7 @@ components:
             $ref: "#/components/schemas/ShaRef"
         files:
           type: array
-          description: getCommit only (up to 300 files).
+          description: getCommit only; one page of the changed files (paginate with page/per_page, up to 3,000).
           items:
             $ref: "#/components/schemas/CommitFile"
     GitRef:

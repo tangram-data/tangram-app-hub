@@ -283,7 +283,8 @@ types: List<resources.ResourceTypeDefinition> = List(
           privilege = "Create"
           // Writes an unreferenced git object; nothing changes on a branch
           // until a commit + ref point at it.
-          effect = "Reversible"
+          effect = "Irreversible"
+          requiresConfirmation = true
           idempotent = false
           doc = "Create a tree from entries {path, mode, type, sha} on top of base_tree; sha null deletes that path. Returns the new tree sha for Commit Create."
           openApiMapping = new resources.OpenApiMapping { operationId = "createTree" }
@@ -317,7 +318,8 @@ types: List<resources.ResourceTypeDefinition> = List(
           privilege = "Create"
           // Writes an unreferenced git object; nothing changes on a branch
           // until a tree, commit and ref point at it.
-          effect = "Reversible"
+          effect = "Irreversible"
+          requiresConfirmation = true
           idempotent = false
           doc = "Store file content (encoding utf-8 or base64) as a blob and return its sha for Tree Create."
           openApiMapping = new resources.OpenApiMapping { operationId = "createBlob" }
@@ -366,7 +368,8 @@ types: List<resources.ResourceTypeDefinition> = List(
           name = "Create"
           privilege = "Create"
           // Unreferenced until a ref points at it (GitRef Create).
-          effect = "Reversible"
+          effect = "Irreversible"
+          requiresConfirmation = true
           idempotent = false
           doc = "Create a commit from a tree sha (Tree Create) and parent shas; it is on no branch until GitRef Create points a branch at it."
           openApiMapping = new resources.OpenApiMapping { operationId = "createCommit" }
@@ -399,7 +402,8 @@ types: List<resources.ResourceTypeDefinition> = List(
           name = "Create"
           privilege = "Create"
           // A new branch can be deleted; may trigger push-based CI.
-          effect = "Reversible"
+          effect = "Irreversible"
+          requiresConfirmation = true
           idempotent = false
           doc = "Create a branch or tag: ref is fully qualified (refs/heads/fix-123), sha is the commit it points at. Fails if the ref exists."
           openApiMapping = new resources.OpenApiMapping { operationId = "createRef" }
