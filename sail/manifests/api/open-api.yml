@@ -1100,6 +1100,9 @@ components:
           type: string
         trust:
           type: string
+        branch:
+          type: string
+          description: The binding's branch at submission (fixes target it).
     RunLib:
       type: object
       required: [name, version, fileName, libType]
