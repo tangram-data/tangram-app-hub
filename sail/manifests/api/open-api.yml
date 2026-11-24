@@ -458,6 +458,17 @@ paths:
           in: query
           schema:
             type: integer
+        - name: status
+          in: query
+          description: With endedBefore, only the newest run with this status (e.g. Succeeded).
+          schema:
+            type: string
+        - name: endedBefore
+          in: query
+          description: With status, the run ended before this time (RFC 3339).
+          schema:
+            type: string
+            format: date-time
       responses:
         '200':
           description: Runs
@@ -871,6 +882,8 @@ components:
       type: object
       required: [name, mainFile]
       properties:
+        source:
+          $ref: '#/components/schemas/SourceBinding'
         name:
           type: string
         mainFile:
@@ -1062,10 +1075,42 @@ components:
             type: string
         worker:
           $ref: '#/components/schemas/WorkerSpec'
+    SourceBinding:
+      type: object
+      description: The GitHub repository of the application's code (an approved workspace code source).
+      required: [repo]
+      properties:
+        repo:
+          type: string
+          description: owner/repo on github.com
+        path:
+          type: string
+        branch:
+          type: string
+    SourceAtRun:
+      type: object
+      description: The source a run declared at submission (trust declared = the uploader's commit; none = no commit).
+      required: [trust]
+      properties:
+        repo:
+          type: string
+        path:
+          type: string
+        commit:
+          type: string
+        trust:
+          type: string
+        branch:
+          type: string
+          description: The binding's branch at submission (fixes target it).
     RunLib:
       type: object
       required: [name, version, fileName, libType]
       properties:
+        gitRepo:
+          type: string
+        gitCommit:
+          type: string
         name:
           type: string
         version:
@@ -1078,6 +1123,8 @@ components:
       type: object
       required: [mainFile, args, env, driver, maxDurationMinutes, libs, image]
       properties:
+        source:
+          $ref: '#/components/schemas/SourceAtRun'
         mainFile:
           type: string
         args:

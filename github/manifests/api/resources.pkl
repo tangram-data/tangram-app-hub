@@ -47,7 +47,11 @@ types: List<resources.ResourceTypeDefinition> = List(
           effect = "Stateless"
           idempotent = true
           doc = "Fetch one repository by owner/repo: description, default branch, visibility, open issue count."
-          openApiMapping = new resources.OpenApiMapping { operationId = "getRepo" }
+          openApiMapping = new resources.OpenApiMapping {
+            operationId = "getRepo"
+            // no instance names: the types are root-scoped (no workspace), so access is checked on the caller workspace
+            resourceNameTemplate = "[]"
+          }
         }
       )
       presetRoles = List(new resources.Role {
@@ -71,7 +75,11 @@ types: List<resources.ResourceTypeDefinition> = List(
           effect = "Stateless"
           idempotent = true
           doc = "List a repository's issues by state/labels/assignee/since. Results INCLUDE pull requests — entries with a pull_request field are PRs; skip them for issues only."
-          openApiMapping = new resources.OpenApiMapping { operationId = "listIssues" }
+          openApiMapping = new resources.OpenApiMapping {
+            operationId = "listIssues"
+            // no instance names: the types are root-scoped (no workspace), so access is checked on the caller workspace
+            resourceNameTemplate = "[]"
+          }
         },
         new resources.Action {
           name = "Get"
@@ -79,7 +87,11 @@ types: List<resources.ResourceTypeDefinition> = List(
           effect = "Stateless"
           idempotent = true
           doc = "Fetch one issue (title, body, state, labels, assignees) by number; comments come from the IssueComment List action."
-          openApiMapping = new resources.OpenApiMapping { operationId = "getIssue" }
+          openApiMapping = new resources.OpenApiMapping {
+            operationId = "getIssue"
+            // no instance names: the types are root-scoped (no workspace), so access is checked on the caller workspace
+            resourceNameTemplate = "[]"
+          }
         },
         new resources.Action {
           name = "Create"
@@ -90,7 +102,11 @@ types: List<resources.ResourceTypeDefinition> = List(
           idempotent = false
           requiresConfirmation = true
           doc = "Open a new issue with title, optional body (markdown), labels, and assignees; watchers are notified and the API can only close it, not delete it."
-          openApiMapping = new resources.OpenApiMapping { operationId = "createIssue" }
+          openApiMapping = new resources.OpenApiMapping {
+            operationId = "createIssue"
+            // no instance names: the types are root-scoped (no workspace), so access is checked on the caller workspace
+            resourceNameTemplate = "[]"
+          }
         },
         new resources.Action {
           name = "Update"
@@ -99,7 +115,11 @@ types: List<resources.ResourceTypeDefinition> = List(
           idempotent = true
           requiresConfirmation = true
           doc = "Edit an issue's title/body, close or reopen it (state, state_reason), or replace its labels/assignees (lists replace wholesale)."
-          openApiMapping = new resources.OpenApiMapping { operationId = "updateIssue" }
+          openApiMapping = new resources.OpenApiMapping {
+            operationId = "updateIssue"
+            // no instance names: the types are root-scoped (no workspace), so access is checked on the caller workspace
+            resourceNameTemplate = "[]"
+          }
         }
       )
       presetRoles = List(new resources.Role {
@@ -123,7 +143,11 @@ types: List<resources.ResourceTypeDefinition> = List(
           effect = "Stateless"
           idempotent = true
           doc = "List the conversation comments on an issue or pull request (pass the PR number as issue_number), oldest first."
-          openApiMapping = new resources.OpenApiMapping { operationId = "listIssueComments" }
+          openApiMapping = new resources.OpenApiMapping {
+            operationId = "listIssueComments"
+            // no instance names: the types are root-scoped (no workspace), so access is checked on the caller workspace
+            resourceNameTemplate = "[]"
+          }
         },
         new resources.Action {
           name = "Create"
@@ -134,7 +158,11 @@ types: List<resources.ResourceTypeDefinition> = List(
           idempotent = false
           requiresConfirmation = true
           doc = "Post a markdown comment on an issue or pull request conversation as the connected user; participants are notified."
-          openApiMapping = new resources.OpenApiMapping { operationId = "createIssueComment" }
+          openApiMapping = new resources.OpenApiMapping {
+            operationId = "createIssueComment"
+            // no instance names: the types are root-scoped (no workspace), so access is checked on the caller workspace
+            resourceNameTemplate = "[]"
+          }
         }
       )
       presetRoles = List(new resources.Role {
@@ -158,7 +186,11 @@ types: List<resources.ResourceTypeDefinition> = List(
           effect = "Stateless"
           idempotent = true
           doc = "List a repository's pull requests by state, head (user:branch), or base branch; page with per_page/page."
-          openApiMapping = new resources.OpenApiMapping { operationId = "listPulls" }
+          openApiMapping = new resources.OpenApiMapping {
+            operationId = "listPulls"
+            // no instance names: the types are root-scoped (no workspace), so access is checked on the caller workspace
+            resourceNameTemplate = "[]"
+          }
         },
         new resources.Action {
           name = "Get"
@@ -166,7 +198,11 @@ types: List<resources.ResourceTypeDefinition> = List(
           effect = "Stateless"
           idempotent = true
           doc = "Fetch one pull request: head/base, mergeable state, merged flag, diff stats."
-          openApiMapping = new resources.OpenApiMapping { operationId = "getPull" }
+          openApiMapping = new resources.OpenApiMapping {
+            operationId = "getPull"
+            // no instance names: the types are root-scoped (no workspace), so access is checked on the caller workspace
+            resourceNameTemplate = "[]"
+          }
         },
         new resources.Action {
           name = "ListFiles"
@@ -174,7 +210,11 @@ types: List<resources.ResourceTypeDefinition> = List(
           effect = "Stateless"
           idempotent = true
           doc = "List the files a pull request changes with per-file status, additions/deletions, and the unified-diff patch (patch is omitted for binary or very large diffs; max 3000 files)."
-          openApiMapping = new resources.OpenApiMapping { operationId = "listPullFiles" }
+          openApiMapping = new resources.OpenApiMapping {
+            operationId = "listPullFiles"
+            // no instance names: the types are root-scoped (no workspace), so access is checked on the caller workspace
+            resourceNameTemplate = "[]"
+          }
         },
         new resources.Action {
           name = "Create"
@@ -185,7 +225,11 @@ types: List<resources.ResourceTypeDefinition> = List(
           idempotent = false
           requiresConfirmation = true
           doc = "Open a pull request from head (branch, or user:branch for forks) into base; draft=true opens it as a draft. The head branch must already exist with commits."
-          openApiMapping = new resources.OpenApiMapping { operationId = "createPull" }
+          openApiMapping = new resources.OpenApiMapping {
+            operationId = "createPull"
+            // no instance names: the types are root-scoped (no workspace), so access is checked on the caller workspace
+            resourceNameTemplate = "[]"
+          }
         },
         new resources.Action {
           name = "Review"
@@ -196,7 +240,11 @@ types: List<resources.ResourceTypeDefinition> = List(
           idempotent = false
           requiresConfirmation = true
           doc = "Submit a review as the connected user: event APPROVE, REQUEST_CHANGES (body required), or COMMENT (body required). Approvals can unblock protected-branch merges."
-          openApiMapping = new resources.OpenApiMapping { operationId = "createPullReview" }
+          openApiMapping = new resources.OpenApiMapping {
+            operationId = "createPullReview"
+            // no instance names: the types are root-scoped (no workspace), so access is checked on the caller workspace
+            resourceNameTemplate = "[]"
+          }
         }
       )
       presetRoles = List(new resources.Role {
@@ -252,7 +300,11 @@ types: List<resources.ResourceTypeDefinition> = List(
           effect = "Stateless"
           idempotent = true
           doc = "Read a TOP-LEVEL file (base64 content) or directory listing by single name, e.g. README.md or src — nested paths like src/main.py are not reachable here (the slash is escaped and GitHub 404s); for those use Tree Get to find the blob sha, then Blob Get."
-          openApiMapping = new resources.OpenApiMapping { operationId = "getContent" }
+          openApiMapping = new resources.OpenApiMapping {
+            operationId = "getContent"
+            // no instance names: the types are root-scoped (no workspace), so access is checked on the caller workspace
+            resourceNameTemplate = "[]"
+          }
         }
       )
       presetRoles = List(new resources.Role {
@@ -275,14 +327,33 @@ types: List<resources.ResourceTypeDefinition> = List(
           privilege = "Read"
           effect = "Stateless"
           idempotent = true
-          doc = "List a tree's entries (path, type blob|tree, sha, size); recursive=1 walks the whole repo in one call (truncated=true past 100,000 entries). tree_sha accepts a commit/tree sha or a branch name without slashes, e.g. main or HEAD."
-          openApiMapping = new resources.OpenApiMapping { operationId = "getTree" }
+          doc = "List a tree's entries (path, mode, type blob|tree, sha, size); recursive=1 walks the whole repo in one call (truncated=true past 100,000 entries). tree_sha accepts a commit/tree sha or a branch name without slashes, e.g. main or HEAD."
+          openApiMapping = new resources.OpenApiMapping {
+            operationId = "getTree"
+            // no instance names: the types are root-scoped (no workspace), so access is checked on the caller workspace
+            resourceNameTemplate = "[]"
+          }
+        },
+        new resources.Action {
+          name = "Create"
+          privilege = "Create"
+          // Writes an unreferenced git object; nothing changes on a branch
+          // until a commit + ref point at it.
+          effect = "Irreversible"
+          requiresConfirmation = true
+          idempotent = false
+          doc = "Create a tree from entries {path, mode, type, sha} on top of base_tree; sha null deletes that path. Returns the new tree sha for Commit Create."
+          openApiMapping = new resources.OpenApiMapping {
+            operationId = "createTree"
+            // no instance names: the types are root-scoped (no workspace), so access is checked on the caller workspace
+            resourceNameTemplate = "[]"
+          }
         }
       )
       presetRoles = List(new resources.Role {
         name = "user"
-        permissions = List("Read")
-        description = "Read repository trees through the GitHub connector."
+        permissions = List("Read", "Create")
+        description = "Read and create repository trees through the GitHub connector."
       })
     })
   },
@@ -300,13 +371,196 @@ types: List<resources.ResourceTypeDefinition> = List(
           effect = "Stateless"
           idempotent = true
           doc = "Read a file's content by blob sha (from Tree Get or Search Code) as base64 (encoding field); decode before use. Up to 100 MB."
-          openApiMapping = new resources.OpenApiMapping { operationId = "getBlob" }
+          openApiMapping = new resources.OpenApiMapping {
+            operationId = "getBlob"
+            // no instance names: the types are root-scoped (no workspace), so access is checked on the caller workspace
+            resourceNameTemplate = "[]"
+          }
+        },
+        new resources.Action {
+          name = "Create"
+          privilege = "Create"
+          // Writes an unreferenced git object; nothing changes on a branch
+          // until a tree, commit and ref point at it.
+          effect = "Irreversible"
+          requiresConfirmation = true
+          idempotent = false
+          doc = "Store file content (encoding utf-8 or base64) as a blob and return its sha for Tree Create."
+          openApiMapping = new resources.OpenApiMapping {
+            operationId = "createBlob"
+            // no instance names: the types are root-scoped (no workspace), so access is checked on the caller workspace
+            resourceNameTemplate = "[]"
+          }
+        }
+      )
+      presetRoles = List(new resources.Role {
+        name = "user"
+        permissions = List("Read", "Create")
+        description = "Read and create file blobs through the GitHub connector."
+      })
+    })
+  },
+  new resources.ResourceTypeDefinition {
+    name = "Commit"
+    activeVersion = "v1"
+    doc = "A git commit in a repository."
+    versions = List(new resources.ResourceTypeVersion {
+      version = "v1"
+      served = true
+      actions = List(
+        new resources.Action {
+          name = "List"
+          privilege = "Read"
+          effect = "Stateless"
+          idempotent = true
+          doc = "List commits newest first from sha (branch or commit; default branch when omitted), optionally only those touching path; page with per_page/page."
+          openApiMapping = new resources.OpenApiMapping {
+            operationId = "listCommits"
+            // no instance names: the types are root-scoped (no workspace), so access is checked on the caller workspace
+            resourceNameTemplate = "[]"
+          }
+        },
+        new resources.Action {
+          name = "Get"
+          privilege = "Read"
+          effect = "Stateless"
+          idempotent = true
+          doc = "Fetch one commit by sha or branch name: message, author, tree sha, parents, and changed files (filename, status)."
+          openApiMapping = new resources.OpenApiMapping {
+            operationId = "getCommit"
+            // no instance names: the types are root-scoped (no workspace), so access is checked on the caller workspace
+            resourceNameTemplate = "[]"
+          }
+        },
+        new resources.Action {
+          name = "Compare"
+          privilege = "Read"
+          effect = "Stateless"
+          idempotent = true
+          doc = "Compare basehead BASE...HEAD: status (ahead|behind|diverged|identical), ahead_by/behind_by, merge base, commits, and changed files."
+          openApiMapping = new resources.OpenApiMapping {
+            operationId = "compareCommits"
+            // no instance names: the types are root-scoped (no workspace), so access is checked on the caller workspace
+            resourceNameTemplate = "[]"
+          }
+        },
+        new resources.Action {
+          name = "Create"
+          privilege = "Create"
+          // Unreferenced until a ref points at it (GitRef Create).
+          effect = "Irreversible"
+          requiresConfirmation = true
+          idempotent = false
+          doc = "Create a commit from a tree sha (Tree Create) and parent shas; it is on no branch until GitRef Create points a branch at it."
+          openApiMapping = new resources.OpenApiMapping {
+            operationId = "createCommit"
+            // no instance names: the types are root-scoped (no workspace), so access is checked on the caller workspace
+            resourceNameTemplate = "[]"
+          }
+        }
+      )
+      presetRoles = List(new resources.Role {
+        name = "user"
+        permissions = List("Read", "Create")
+        description = "Read and create commits through the GitHub connector."
+      })
+    })
+  },
+  new resources.ResourceTypeDefinition {
+    name = "GitRef"
+    activeVersion = "v1"
+    doc = "A git reference — a branch (heads/...) or tag (tags/...) pointing at an object."
+    versions = List(new resources.ResourceTypeVersion {
+      version = "v1"
+      served = true
+      actions = List(
+        new resources.Action {
+          name = "Get"
+          privilege = "Read"
+          effect = "Stateless"
+          idempotent = true
+          doc = "Resolve a ref like heads/main or tags/v1.0 to the sha it points at."
+          openApiMapping = new resources.OpenApiMapping {
+            operationId = "getRef"
+            // no instance names: the types are root-scoped (no workspace), so access is checked on the caller workspace
+            resourceNameTemplate = "[]"
+          }
+        },
+        new resources.Action {
+          name = "Create"
+          privilege = "Create"
+          // A new branch can be deleted; may trigger push-based CI.
+          effect = "Irreversible"
+          requiresConfirmation = true
+          idempotent = false
+          doc = "Create a branch or tag: ref is fully qualified (refs/heads/fix-123), sha is the commit it points at. Fails if the ref exists."
+          openApiMapping = new resources.OpenApiMapping {
+            operationId = "createRef"
+            // no instance names: the types are root-scoped (no workspace), so access is checked on the caller workspace
+            resourceNameTemplate = "[]"
+          }
+        }
+      )
+      presetRoles = List(new resources.Role {
+        name = "user"
+        permissions = List("Read", "Create")
+        description = "Read and create branches and tags through the GitHub connector."
+      })
+    })
+  },
+  new resources.ResourceTypeDefinition {
+    name = "Branch"
+    activeVersion = "v1"
+    doc = "A branch of a repository."
+    versions = List(new resources.ResourceTypeVersion {
+      version = "v1"
+      served = true
+      actions = List(
+        new resources.Action {
+          name = "List"
+          privilege = "Read"
+          effect = "Stateless"
+          idempotent = true
+          doc = "List branches (name, commit sha), paginated with per_page/page."
+          openApiMapping = new resources.OpenApiMapping {
+            operationId = "listBranches"
+            // no instance names: the types are root-scoped (no workspace), so access is checked on the caller workspace
+            resourceNameTemplate = "[]"
+          }
         }
       )
       presetRoles = List(new resources.Role {
         name = "user"
         permissions = List("Read")
-        description = "Read file blobs through the GitHub connector."
+        description = "Read branches through the GitHub connector."
+      })
+    })
+  },
+  new resources.ResourceTypeDefinition {
+    name = "CheckRun"
+    activeVersion = "v1"
+    doc = "A CI check run reported on a commit (GitHub Actions or another checks app)."
+    versions = List(new resources.ResourceTypeVersion {
+      version = "v1"
+      served = true
+      actions = List(
+        new resources.Action {
+          name = "List"
+          privilege = "Read"
+          effect = "Stateless"
+          idempotent = true
+          doc = "List the check runs on a commit sha or branch: name, status, conclusion (null until completed), html_url."
+          openApiMapping = new resources.OpenApiMapping {
+            operationId = "listCheckRunsForRef"
+            // no instance names: the types are root-scoped (no workspace), so access is checked on the caller workspace
+            resourceNameTemplate = "[]"
+          }
+        }
+      )
+      presetRoles = List(new resources.Role {
+        name = "user"
+        permissions = List("Read")
+        description = "Read check runs through the GitHub connector."
       })
     })
   },
@@ -324,7 +578,11 @@ types: List<resources.ResourceTypeDefinition> = List(
           effect = "Stateless"
           idempotent = true
           doc = "List a repository's Actions runs, newest first, filtered by branch or status (e.g. failure, in_progress, success)."
-          openApiMapping = new resources.OpenApiMapping { operationId = "listWorkflowRuns" }
+          openApiMapping = new resources.OpenApiMapping {
+            operationId = "listWorkflowRuns"
+            // no instance names: the types are root-scoped (no workspace), so access is checked on the caller workspace
+            resourceNameTemplate = "[]"
+          }
         },
         new resources.Action {
           name = "Rerun"
@@ -335,7 +593,11 @@ types: List<resources.ResourceTypeDefinition> = List(
           idempotent = false
           requiresConfirmation = true
           doc = "Re-run every job of a completed workflow run by run_id; repeats whatever the workflow does (tests, deploys, releases)."
-          openApiMapping = new resources.OpenApiMapping { operationId = "rerunWorkflowRun" }
+          openApiMapping = new resources.OpenApiMapping {
+            operationId = "rerunWorkflowRun"
+            // no instance names: the types are root-scoped (no workspace), so access is checked on the caller workspace
+            resourceNameTemplate = "[]"
+          }
         }
       )
       presetRoles = List(new resources.Role {

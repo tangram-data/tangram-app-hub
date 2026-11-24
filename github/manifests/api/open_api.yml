@@ -642,19 +642,7 @@ paths:
                   tree:
                     type: array
                     items:
-                      type: object
-                      properties:
-                        path:
-                          type: string
-                          description: Path relative to this tree.
-                        type:
-                          type: string
-                          description: blob (file), tree (directory), or commit (submodule).
-                        sha:
-                          type: string
-                        size:
-                          type: integer
-                          description: Bytes; blobs only.
+                      $ref: "#/components/schemas/TreeEntry"
         "404":
           description: Tree, ref, or repository not found.
 
@@ -689,6 +677,364 @@ paths:
                     type: string
         "404":
           description: Blob not found.
+
+  /repos/{owner}/{repo}/branches:
+    get:
+      operationId: listBranches
+      summary: List branches
+      parameters:
+        - $ref: "#/components/parameters/Owner"
+        - $ref: "#/components/parameters/Repo"
+        - $ref: "#/components/parameters/PerPage"
+        - $ref: "#/components/parameters/Page"
+      responses:
+        "200":
+          description: One page of branches.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    name:
+                      type: string
+                    commit:
+                      type: object
+                      properties:
+                        sha:
+                          type: string
+                    protected:
+                      type: boolean
+        "404":
+          description: Repository not found.
+  /repos/{owner}/{repo}/commits:
+    get:
+      operationId: listCommits
+      summary: List commits
+      parameters:
+        - $ref: "#/components/parameters/Owner"
+        - $ref: "#/components/parameters/Repo"
+        - name: sha
+          in: query
+          required: false
+          description: Branch name or commit sha to start listing from; default branch when omitted.
+          schema:
+            type: string
+        - name: path
+          in: query
+          required: false
+          description: Only commits touching this file path (e.g. src/app.py).
+          schema:
+            type: string
+        - $ref: "#/components/parameters/PerPage"
+        - $ref: "#/components/parameters/Page"
+      responses:
+        "200":
+          description: Commits, newest first, one page (files not included).
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Commit"
+        "409":
+          description: Repository is empty.
+
+  /repos/{owner}/{repo}/commits/{ref}:
+    get:
+      operationId: getCommit
+      summary: Get a commit
+      parameters:
+        - $ref: "#/components/parameters/Owner"
+        - $ref: "#/components/parameters/Repo"
+        - $ref: "#/components/parameters/CommitRef"
+        - $ref: "#/components/parameters/PerPage"
+        - $ref: "#/components/parameters/Page"
+      responses:
+        "200":
+          description: The commit, with one page of its changed files (up to 3,000 in total).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Commit"
+        "404":
+          description: Commit not found.
+        "422":
+          description: Ref does not resolve to a commit.
+
+  /repos/{owner}/{repo}/commits/{ref}/check-runs:
+    get:
+      operationId: listCheckRunsForRef
+      summary: List check runs for a commit
+      parameters:
+        - $ref: "#/components/parameters/Owner"
+        - $ref: "#/components/parameters/Repo"
+        - $ref: "#/components/parameters/CommitRef"
+        - $ref: "#/components/parameters/PerPage"
+        - $ref: "#/components/parameters/Page"
+      responses:
+        "200":
+          description: Check runs on the commit, one page.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  total_count:
+                    type: integer
+                  check_runs:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/CheckRun"
+
+  /repos/{owner}/{repo}/compare/{basehead}:
+    get:
+      operationId: compareCommits
+      summary: Compare two commits
+      parameters:
+        - $ref: "#/components/parameters/Owner"
+        - $ref: "#/components/parameters/Repo"
+        - name: basehead
+          in: path
+          required: true
+          description: BASE...HEAD, each a branch name or commit sha, e.g. main...feature-x or abc123...def456.
+          schema:
+            type: string
+        - $ref: "#/components/parameters/PerPage"
+        - $ref: "#/components/parameters/Page"
+      responses:
+        "200":
+          description: How HEAD relates to BASE, with the commits and files in between (pagination applies to commits).
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    enum: [diverged, ahead, behind, identical]
+                  ahead_by:
+                    type: integer
+                  behind_by:
+                    type: integer
+                  total_commits:
+                    type: integer
+                  merge_base_commit:
+                    $ref: "#/components/schemas/ShaRef"
+                  base_commit:
+                    $ref: "#/components/schemas/ShaRef"
+                  commits:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Commit"
+                  files:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/CommitFile"
+        "404":
+          description: Base or head not found.
+
+  /repos/{owner}/{repo}/git/ref/{ref}:
+    get:
+      operationId: getRef
+      summary: Get a git reference
+      parameters:
+        - $ref: "#/components/parameters/Owner"
+        - $ref: "#/components/parameters/Repo"
+        - name: ref
+          in: path
+          required: true
+          description: Fully qualified without the refs/ prefix, e.g. heads/main or tags/v1.0.
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The reference and the object it points to.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GitRef"
+        "404":
+          description: Reference not found.
+
+  /repos/{owner}/{repo}/git/refs:
+    post:
+      operationId: createRef
+      summary: Create a git reference (branch or tag)
+      parameters:
+        - $ref: "#/components/parameters/Owner"
+        - $ref: "#/components/parameters/Repo"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [ref, sha]
+              properties:
+                ref:
+                  type: string
+                  description: Fully qualified name, e.g. refs/heads/fix-123.
+                sha:
+                  type: string
+                  description: Commit sha the new ref points to.
+      responses:
+        "201":
+          description: The created reference.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GitRef"
+        "422":
+          description: Validation failed (ref already exists, bad sha).
+
+  /repos/{owner}/{repo}/git/blobs:
+    post:
+      operationId: createBlob
+      summary: Create a git blob
+      parameters:
+        - $ref: "#/components/parameters/Owner"
+        - $ref: "#/components/parameters/Repo"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [content]
+              properties:
+                content:
+                  type: string
+                  description: File content, encoded per encoding.
+                encoding:
+                  type: string
+                  description: Default utf-8.
+                  enum: [utf-8, base64]
+      responses:
+        "201":
+          description: The created blob.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  sha:
+                    type: string
+        "422":
+          description: Validation failed.
+
+  /repos/{owner}/{repo}/git/trees:
+    post:
+      operationId: createTree
+      summary: Create a git tree
+      parameters:
+        - $ref: "#/components/parameters/Owner"
+        - $ref: "#/components/parameters/Repo"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [tree]
+              properties:
+                base_tree:
+                  type: string
+                  description: Tree sha to apply the entries on top of; omit to build a tree from the entries alone.
+                tree:
+                  type: array
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [path, mode, type]
+                    properties:
+                      path:
+                        type: string
+                        description: Full path relative to the tree root, e.g. src/app.py.
+                      mode:
+                        type: string
+                        description: 100644 file, 100755 executable, 040000 subdirectory, 160000 submodule, 120000 symlink.
+                        enum: ["100644", "100755", "040000", "160000", "120000"]
+                      type:
+                        type: string
+                        enum: [blob, tree, commit]
+                      sha:
+                        type: string
+                        nullable: true
+                        description: Object sha (e.g. from createBlob); null deletes the path from base_tree.
+      responses:
+        "201":
+          description: The created tree.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  sha:
+                    type: string
+                  truncated:
+                    type: boolean
+                  tree:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/TreeEntry"
+        "422":
+          description: Validation failed (bad sha, mode, or path).
+
+  /repos/{owner}/{repo}/git/commits:
+    post:
+      operationId: createCommit
+      summary: Create a git commit
+      parameters:
+        - $ref: "#/components/parameters/Owner"
+        - $ref: "#/components/parameters/Repo"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [message, tree]
+              properties:
+                message:
+                  type: string
+                tree:
+                  type: string
+                  description: Tree sha (from createTree).
+                parents:
+                  type: array
+                  description: Parent commit shas; one for a normal commit.
+                  items:
+                    type: string
+                author:
+                  $ref: "#/components/schemas/GitActorInput"
+                committer:
+                  $ref: "#/components/schemas/GitActorInput"
+      responses:
+        "201":
+          description: The created commit (not on any branch until a ref points to it).
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  sha:
+                    type: string
+                  html_url:
+                    type: string
+                  tree:
+                    $ref: "#/components/schemas/ShaRef"
+                  parents:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ShaRef"
+        "422":
+          description: Validation failed.
 
   /repos/{owner}/{repo}/actions/runs:
     get:
@@ -790,6 +1136,13 @@ components:
       required: true
       schema:
         type: integer
+    CommitRef:
+      name: ref
+      in: path
+      required: true
+      description: Commit sha, or a branch/tag name without slashes (e.g. main).
+      schema:
+        type: string
     PerPage:
       name: per_page
       in: query
@@ -968,6 +1321,15 @@ components:
           type: string
         sha:
           type: string
+        repo:
+          type: object
+          nullable: true
+          description: Repository the branch lives in; null when a fork was deleted.
+          properties:
+            id:
+              type: integer
+            full_name:
+              type: string
     PullRequest:
       type: object
       properties:
@@ -1025,6 +1387,10 @@ components:
           type: string
           nullable: true
         merged_at:
+          type: string
+          format: date-time
+          nullable: true
+        merge_commit_sha:
           type: string
           nullable: true
     PullRequestFile:
@@ -1094,6 +1460,122 @@ components:
           type: string
           nullable: true
         download_url:
+          type: string
+          nullable: true
+    TreeEntry:
+      type: object
+      properties:
+        path:
+          type: string
+          description: Path relative to this tree.
+        mode:
+          type: string
+          description: 100644 file, 100755 executable, 040000 subdirectory, 160000 submodule, 120000 symlink.
+        type:
+          type: string
+          description: blob (file), tree (directory), or commit (submodule).
+        sha:
+          type: string
+        size:
+          type: integer
+          description: Bytes; blobs only.
+    ShaRef:
+      type: object
+      properties:
+        sha:
+          type: string
+    GitActor:
+      type: object
+      nullable: true
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+        date:
+          type: string
+          format: date-time
+    GitActorInput:
+      type: object
+      additionalProperties: false
+      required: [name, email]
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+        date:
+          type: string
+          format: date-time
+          description: ISO 8601; defaults to now.
+    CommitFile:
+      type: object
+      properties:
+        filename:
+          type: string
+        status:
+          type: string
+          description: added, removed, modified, renamed, copied, changed, or unchanged.
+        previous_filename:
+          type: string
+          description: Set for renames.
+        sha:
+          type: string
+          nullable: true
+    Commit:
+      type: object
+      properties:
+        sha:
+          type: string
+        html_url:
+          type: string
+        commit:
+          type: object
+          properties:
+            message:
+              type: string
+            author:
+              $ref: "#/components/schemas/GitActor"
+            committer:
+              $ref: "#/components/schemas/GitActor"
+            tree:
+              $ref: "#/components/schemas/ShaRef"
+        parents:
+          type: array
+          items:
+            $ref: "#/components/schemas/ShaRef"
+        files:
+          type: array
+          description: getCommit only; one page of the changed files (paginate with page/per_page, up to 3,000).
+          items:
+            $ref: "#/components/schemas/CommitFile"
+    GitRef:
+      type: object
+      properties:
+        ref:
+          type: string
+          description: e.g. refs/heads/main.
+        object:
+          type: object
+          properties:
+            sha:
+              type: string
+            type:
+              type: string
+              description: commit, tag, or tree.
+    CheckRun:
+      type: object
+      properties:
+        name:
+          type: string
+        status:
+          type: string
+          description: queued, in_progress, completed, ...
+        conclusion:
+          type: string
+          nullable: true
+          description: success, failure, neutral, cancelled, skipped, timed_out, action_required; null until completed.
+        html_url:
           type: string
           nullable: true
     WorkflowRun:

@@ -201,7 +201,7 @@ values = new Dynamic {
     extraContainers = List(
       new Dynamic {
         name            = "tangram-airflow-sync"
-        image           = "ghcr.io/tangram-data/tangram-airflow-sync:1.0.0"
+        image           = "ghcr.io/tangram-data/tangram-airflow-sync:1.0.1"
         imagePullPolicy = "IfNotPresent"
         env = List(
           new Dynamic { name = "TANGRAM_OS_WORKSPACE";      value = deploymentRuntime.context.workspace },
@@ -209,6 +209,9 @@ values = new Dynamic {
           new Dynamic { name = "AIRFLOW_CONN_STR";          value = "jdbc:postgresql://\(database.host):\(database.port)/\(database.name)" },
           new Dynamic { name = "AIRFLOW_DB_USER";           value = dbSecrets.user },
           new Dynamic { name = "AIRFLOW_DB_PASSWORD";       value = dbSecrets.password },
+          new Dynamic { name = "DAGS_GIT_REPO";             value = deploymentRuntime.getConfig("dagsGitRepo") },
+          new Dynamic { name = "DAGS_GIT_BRANCH";           value = deploymentRuntime.getOptionalConfig("dagsGitRepoBranch") ?? "main" },
+          new Dynamic { name = "DAGS_GIT_SUBPATH";          value = deploymentRuntime.getOptionalConfig("dagsGitRepoSubPath") ?? "dags" },
           new Dynamic {
             name = "TANGRAM_CORE_SERVICE_TOKEN"
             valueFrom { secretKeyRef {
