@@ -79,8 +79,22 @@ DAG = new resources.ResourceTypeDefinition {
         privilege  = Describe
         effect     = Stateless
         idempotent = true
-        doc = "Returns DAG metadata (schedule, tags, is_paused)."
-        openApiMapping = new resources.OpenApiMapping { operationId = "get_dag" }
+        doc = "Returns DAG metadata (schedule, tags, is_paused), and its deployment (ai-sre-deploy reads: the DAG repository's synced revision, run facts with the executed commit, runs, last good run)."
+        openApiMappings = List(
+          new resources.OpenApiMapping { operationId = "get_dag" },
+          new resources.OpenApiMapping { operationId = "deployCurrent"; resourceNameTemplate = "[{{parameters.app}}]" },
+          new resources.OpenApiMapping { operationId = "deployRunFacts"; resourceNameTemplate = "[{{parameters.app}}]" },
+          new resources.OpenApiMapping { operationId = "deployRuns"; resourceNameTemplate = "[{{parameters.app}}]" },
+          new resources.OpenApiMapping { operationId = "deployLastGood"; resourceNameTemplate = "[{{parameters.app}}]" }
+        )
+      },
+      new resources.Action {
+        name       = "Run"
+        privilege  = Execute
+        effect     = Reversible
+        idempotent = true
+        doc = "Triggers a manual run of the DAG, optionally only while it is loaded at an expected commit; the same idempotency key returns the same run."
+        openApiMapping = new resources.OpenApiMapping { operationId = "deployTriggerRun"; resourceNameTemplate = "[{{parameters.app}}]" }
       },
       new resources.Action {
         name       = "Update"
@@ -423,6 +437,31 @@ XCom = new resources.ResourceTypeDefinition {
 // ImportError, Job  — read-only informational resources
 // ---------------------------------------------------------------------------
 
+// The DAG repository every DAG is loaded from: a pin moves all of them, so it is authorized workspace-wide.
+DagRepository = new resources.ResourceTypeDefinition {
+  name = "DagRepository"
+  doc  = "The git repository the DAGs are loaded from (one per installation)."
+  activeVersion = "v1"
+  superType     = resources.STORAGE_TYPE
+  scopeType     = resources.WORKSPACE_TYPE
+  versions = List(new resources.ResourceTypeVersion {
+    version = "v1"; served = true; superTypeVersion = "v1"
+    actions = List(
+      new resources.Action {
+        name       = "PinRevision"
+        privilege  = Admin
+        effect     = Reversible
+        idempotent = true
+        doc = "Pins the DAG repository (every DAG) to a commit of the tracked branch's history, or resumes tracking the branch (rollback of a DAG fix). `app` names the DAG that asked."
+        openApiMappings = List(
+          new resources.OpenApiMapping { operationId = "deployPin"; resourceNameTemplate = "[]" },
+          new resources.OpenApiMapping { operationId = "deployUnpin"; resourceNameTemplate = "[]" }
+        )
+      }
+    )
+  })
+}
+
 Config = new resources.ResourceTypeDefinition {
   name = "Config"
   doc  = "Airflow runtime configuration (read-only, non-sensitive values only)."
@@ -639,6 +678,6 @@ Job = new resources.ResourceTypeDefinition {
 types: List<resources.ResourceTypeDefinition> = List(
   Asset, DAG, DagRun, Backfill, Connection,
   Task, TaskInstance, ExtraLinks, XCom,
-  Config, DagReport, DagSource, DagStats, DagVersion, DagWarning,
+  Config, DagRepository, DagReport, DagSource, DagStats, DagVersion, DagWarning,
   EventLog, ImportError, Job
 )

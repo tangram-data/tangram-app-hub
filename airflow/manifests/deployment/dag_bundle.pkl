@@ -1,0 +1,61 @@
+// The DAG repository as an Airflow git DAG bundle with a pinnable revision (AI SRE deploys), plus the deploy API
+// plugin. The Python code ships in a ConfigMap mounted at /opt/tangram in every Airflow container (workers too).
+
+local json = new JsonRenderer { indent = "" }
+
+configMapName = "tangram-airflow-code"
+mountPath = "/opt/tangram"
+bundleName = "tangram-dags"
+connId = "tangram_dags_git"
+
+// ConfigMap key -> path under the mount (keys cannot contain '/')
+local files = new Mapping<String, String> {
+  ["tangram_airflow.__init__.py"] = "tangram_airflow/__init__.py"
+  ["tangram_airflow.state.py"] = "tangram_airflow/state.py"
+  ["tangram_airflow.bundle.py"] = "tangram_airflow/bundle.py"
+  ["tangram_airflow.run_facts.py"] = "tangram_airflow/run_facts.py"
+  ["tangram_airflow.deploy_api.py"] = "tangram_airflow/deploy_api.py"
+  ["plugins.tangram_deploy.py"] = "plugins/tangram_deploy.py"
+}
+
+local sources = files.toMap().map((k, path) -> Pair(k, read("python/\(path)").text))
+
+// ConfigMap data as YAML (the chart templates it; the code holds no "{{")
+configMapData: String = sources.entries.map((e) -> "\(e.first): \(json.renderValue(e.second))").join("\n")
+
+// pods restart when the code changes
+codeSha: String = sources.entries.map((e) -> e.second).join("\n").sha256
+
+volume = new Dynamic {
+  name = configMapName
+  configMap {
+    name = configMapName
+    items = files.toMap().entries.map((e) -> new Dynamic { key = e.first; path = e.second })
+  }
+}
+
+volumeMount = new Dynamic {
+  name = configMapName
+  mountPath = module.mountPath
+  readOnly = true
+}
+
+function bundleConfig(branch: String, subPath: String): String = json.renderValue(new Listing {
+  new Dynamic {
+    name = bundleName
+    classpath = "tangram_airflow.bundle.TangramGitDagBundle"
+    kwargs {
+      git_conn_id = connId
+      tracking_ref = branch
+      subdir = if (subPath.isEmpty) null else subPath
+      refresh_interval = 60
+    }
+  }
+})
+
+function connection(repoUrl: String, gitUser: String, gitPassword: String): String = json.renderValue(new Dynamic {
+  conn_type = "git"
+  host = repoUrl
+  login = gitUser
+  password = gitPassword
+})

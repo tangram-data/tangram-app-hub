@@ -208,7 +208,7 @@ SparkApplication = new resources.ResourceTypeDefinition {
         name = "Get"
         effect = Stateless
         idempotent = true
-        doc = "Get an application or one of its runs."
+        doc = "Get an application or one of its runs (status, summary), and its deployment (ai-sre-deploy/v1 reads: current generation, run facts, last good run, runs by epoch, the current configuration reference, streaming run health)."
         openApiMappings = List(
           new resources.OpenApiMapping {
             operationId = "getSparkApplication"
@@ -224,6 +224,30 @@ SparkApplication = new resources.ResourceTypeDefinition {
           },
           new resources.OpenApiMapping {
             operationId = "getSparkApplicationRunSummary"
+            resourceNameTemplate = "[{{parameters.app}}]"
+          },
+          new resources.OpenApiMapping {
+            operationId = "deployCurrent"
+            resourceNameTemplate = "[{{parameters.app}}]"
+          },
+          new resources.OpenApiMapping {
+            operationId = "deployRunFacts"
+            resourceNameTemplate = "[{{parameters.app}}]"
+          },
+          new resources.OpenApiMapping {
+            operationId = "deployLastGood"
+            resourceNameTemplate = "[{{parameters.app}}]"
+          },
+          new resources.OpenApiMapping {
+            operationId = "deployRuns"
+            resourceNameTemplate = "[{{parameters.app}}]"
+          },
+          new resources.OpenApiMapping {
+            operationId = "deployConfigRefCurrent"
+            resourceNameTemplate = "[{{parameters.app}}]"
+          },
+          new resources.OpenApiMapping {
+            operationId = "deployHealth"
             resourceNameTemplate = "[{{parameters.app}}]"
           }
         )
@@ -263,11 +287,21 @@ SparkApplication = new resources.ResourceTypeDefinition {
         name = "UpdateLib"
         effect = Reversible
         idempotent = false
-        doc = "Upload a new version of an application file."
-        openApiMapping = new resources.OpenApiMapping {
-          operationId = "uploadSparkApplicationLib"
-          resourceNameTemplate = "[{{parameters.app}}]"
-        }
+        doc = "Upload a new version of an application file; stage and activate deploy generations (ai-sre-deploy/v1)."
+        openApiMappings = List(
+          new resources.OpenApiMapping {
+            operationId = "uploadSparkApplicationLib"
+            resourceNameTemplate = "[{{parameters.app}}]"
+          },
+          new resources.OpenApiMapping {
+            operationId = "deployStage"
+            resourceNameTemplate = "[{{parameters.app}}]"
+          },
+          new resources.OpenApiMapping {
+            operationId = "deployActivate"
+            resourceNameTemplate = "[{{parameters.app}}]"
+          }
+        )
       },
       new resources.Action {
         name = "ListLib"
@@ -283,11 +317,17 @@ SparkApplication = new resources.ResourceTypeDefinition {
         name = "ReadLib"
         effect = Stateless
         idempotent = true
-        doc = "Read the content of an application's text file (source code, config) for preview."
-        openApiMapping = new resources.OpenApiMapping {
-          operationId = "getSparkApplicationLibContent"
-          resourceNameTemplate = "[{{parameters.app}}]"
-        }
+        doc = "Read the content of an application's text file (source code, config) for preview, or a lib version's verified bytes (ai-sre-deploy/v1 download, at most 20 MiB)."
+        openApiMappings = List(
+          new resources.OpenApiMapping {
+            operationId = "getSparkApplicationLibContent"
+            resourceNameTemplate = "[{{parameters.app}}]"
+          },
+          new resources.OpenApiMapping {
+            operationId = "deployDownload"
+            resourceNameTemplate = "[{{parameters.app}}]"
+          }
+        )
       },
       new resources.Action {
         name = "DeleteLib"
@@ -315,11 +355,25 @@ SparkApplication = new resources.ResourceTypeDefinition {
         name = "Run"
         effect = Reversible
         idempotent = false
-        doc = "Submit a run of the application as a Kubernetes Job."
-        openApiMapping = new resources.OpenApiMapping {
-          operationId = "runSparkApplication"
-          resourceNameTemplate = "[{{parameters.app}}]"
-        }
+        doc = "Submit a run of the application as a Kubernetes Job, or a run pinned to a deploy generation; restart a streaming application on a generation and release its restart lease (ai-sre-deploy/v1)."
+        openApiMappings = List(
+          new resources.OpenApiMapping {
+            operationId = "runSparkApplication"
+            resourceNameTemplate = "[{{parameters.app}}]"
+          },
+          new resources.OpenApiMapping {
+            operationId = "deployRun"
+            resourceNameTemplate = "[{{parameters.app}}]"
+          },
+          new resources.OpenApiMapping {
+            operationId = "deployRestart"
+            resourceNameTemplate = "[{{parameters.app}}]"
+          },
+          new resources.OpenApiMapping {
+            operationId = "deployRelease"
+            resourceNameTemplate = "[{{parameters.app}}]"
+          }
+        )
       },
       new resources.Action {
         name = "ListRuns"

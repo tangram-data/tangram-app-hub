@@ -20,6 +20,7 @@ resourceTypeIcons {
   ["Config"]       = "static/logo.svg"
   ["Connection"]   = "static/logo.svg"
   ["DAG"]          = "static/logo.svg"
+  ["DagRepository"] = "static/logo.svg"
   ["DagReport"]    = "static/logo.svg"
   ["DagRun"]       = "static/logo.svg"
   ["DagSource"]    = "static/logo.svg"

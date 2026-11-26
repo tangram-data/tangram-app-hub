@@ -12,7 +12,7 @@ local storageBucket = deps.storageBucketClaim.bucket()
   recommendedReplica = 2
   containers = List(new deployment.ContainerMeta {
     name = "catalog-server"
-    image = "ghcr.io/tangram-data/tangram-delta-catalog:0.1.0"
+    image = "ghcr.io/tangram-data/tangram-delta-catalog:0.1.1@sha256:60ce4c325532722c1a4cbfbe81cf625aba243b4d742c431bfa0bb1aab5e030e4"
   })
 }
 

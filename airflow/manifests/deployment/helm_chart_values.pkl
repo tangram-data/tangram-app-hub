@@ -8,6 +8,7 @@
 import "dependencies.pkl" as claims
 import "@tangram-app-manifest/deployment-runtime.pkl" as deploymentRuntime
 import "../app.pkl" as app
+import "dag_bundle.pkl" as dagBundle
 
 local database = claims.databaseClaim.database()
 local dbSecrets = claims.databaseClaim.secrets()
@@ -74,6 +75,10 @@ local loggingConfig =
       encrypt_s3_logs          = "False"
     }
   else new Dynamic {}
+
+local dagsRepo = deploymentRuntime.getConfig("dagsGitRepo")
+local dagsBranch = deploymentRuntime.getOptionalConfig("dagsGitRepoBranch") ?? "main"
+local dagsSubPath = deploymentRuntime.getOptionalConfig("dagsGitRepoSubPath") ?? "dags"
 
 local baseUrl = "\(deploymentRuntime.context.tangramOSPublicUrl)/apps/workspaces/\(deploymentRuntime.context.workspace)/applications/\(app.group)/\(app.name)"
 
@@ -201,7 +206,7 @@ values = new Dynamic {
     extraContainers = List(
       new Dynamic {
         name            = "tangram-airflow-sync"
-        image           = "ghcr.io/tangram-data/tangram-airflow-sync:1.0.1"
+        image           = "ghcr.io/tangram-data/tangram-airflow-sync:1.0.2@sha256:bc1b41fcc3c7b60f2d4728acdc4281f430f743482c12287b8af1efbdf45044eb"
         imagePullPolicy = "IfNotPresent"
         env = List(
           new Dynamic { name = "TANGRAM_OS_WORKSPACE";      value = deploymentRuntime.context.workspace },
@@ -209,9 +214,9 @@ values = new Dynamic {
           new Dynamic { name = "AIRFLOW_CONN_STR";          value = "jdbc:postgresql://\(database.host):\(database.port)/\(database.name)" },
           new Dynamic { name = "AIRFLOW_DB_USER";           value = dbSecrets.user },
           new Dynamic { name = "AIRFLOW_DB_PASSWORD";       value = dbSecrets.password },
-          new Dynamic { name = "DAGS_GIT_REPO";             value = deploymentRuntime.getConfig("dagsGitRepo") },
-          new Dynamic { name = "DAGS_GIT_BRANCH";           value = deploymentRuntime.getOptionalConfig("dagsGitRepoBranch") ?? "main" },
-          new Dynamic { name = "DAGS_GIT_SUBPATH";          value = deploymentRuntime.getOptionalConfig("dagsGitRepoSubPath") ?? "dags" },
+          new Dynamic { name = "DAGS_GIT_REPO";             value = dagsRepo },
+          new Dynamic { name = "DAGS_GIT_BRANCH";           value = dagsBranch },
+          new Dynamic { name = "DAGS_GIT_SUBPATH";          value = dagsSubPath },
           new Dynamic {
             name = "TANGRAM_CORE_SERVICE_TOKEN"
             valueFrom { secretKeyRef {
@@ -226,6 +231,7 @@ values = new Dynamic {
 
   config {
     core {
+      plugins_folder                  = "\(dagBundle.mountPath)/plugins"
       auth_manager                    = "airflow.api_fastapi.auth.managers.simple.simple_auth_manager.SimpleAuthManager"
       simple_auth_manager_all_admins  = "True"
     }
@@ -254,25 +260,34 @@ values = new Dynamic {
       otel_ssl_active = "False"
       otel_service    = "airflow"
     }
+    dag_processor {
+      dag_bundle_config_list        = dagBundle.bundleConfig(dagsBranch, dagsSubPath)
+      bundle_refresh_check_interval = "5"
+    }
     logging = loggingConfig
   }
 
-  dags {
-    gitSync {
-      enabled  = true
-      repo     = deploymentRuntime.getConfig("dagsGitRepo")
-      branch   = deploymentRuntime.getOptionalConfig("dagsGitRepoBranch") ?? "main"
-      subPath  = deploymentRuntime.getOptionalConfig("dagsGitRepoSubPath") ?? "dags"
-      env = List(
-        new Dynamic { name = "GITSYNC_USERNAME"; value = deploymentRuntime.getSecret("gitUser") },
-        new Dynamic { name = "GITSYNC_PASSWORD"; value = deploymentRuntime.getSecret("gitPassword") }
-      )
+  // DAGs come from the git DAG bundle (dag_bundle.pkl): runs record and execute an exact commit
+  env = List(
+    new Dynamic { name = "AIRFLOW_CONN_LOGGING_BUCKET_CONN"; value = loggingBucketConnectionString },
+    new Dynamic {
+      name  = "AIRFLOW_CONN_\(dagBundle.connId.toUpperCase())"
+      value = dagBundle.connection(dagsRepo, deploymentRuntime.getSecret("gitUser"), deploymentRuntime.getSecret("gitPassword"))
+    },
+    new Dynamic { name = "PYTHONPATH"; value = dagBundle.mountPath }
+  )
+
+  extraConfigMaps {
+    [dagBundle.configMapName] {
+      useHelmHooks = false
+      data = dagBundle.configMapData
     }
   }
-
-  env = List(
-    new Dynamic { name = "AIRFLOW_CONN_LOGGING_BUCKET_CONN"; value = loggingBucketConnectionString }
-  )
+  volumes      = List(dagBundle.volume)
+  volumeMounts = List(dagBundle.volumeMount)
+  airflowPodAnnotations {
+    ["tangram.ai/airflow-code-sha"] = dagBundle.codeSha
+  }
 
   images {
     airflow {

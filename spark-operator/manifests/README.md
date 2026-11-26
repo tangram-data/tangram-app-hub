@@ -200,6 +200,47 @@ change, messages still retained under the old schema may not decode with the new
 Lineage records a column against a field of the topic's schema when the column is that decoded field (directly or
 cast), the query reads one topic without a union, and the topic's schema has the field; otherwise the column stays
 attributed to `value`.
+### AI SRE deploys (`ai-sre-deploy/v1`)
+
+The app implements the `ai-sre-deploy/v1` capability, so AI SRE can deploy a fix, prove it and roll it
+back: batch applications by run, streaming applications by restart. (The app manifest has no capability field yet; this section and the
+OpenAPI descriptions declare it.) Operation ids, under `/api/v1/applications/{app}/deploy/`:
+
+| Operation id | Request | Action |
+|---|---|---|
+| `deployCurrent` | `GET current` | `Get` |
+| `deployRunFacts` | `GET runs/{runId}/facts` | `Get` |
+| `deployLastGood` | `GET last-good?before=<instant>` | `Get` |
+| `deployRuns` | `GET runs?epoch=<n>&cursor=&limit=` | `Get` |
+| `deployConfigRefCurrent` | `GET config-refs/current` | `Get` |
+| `deployDownload` | `GET libs/{lib}/versions/{version}/content` (bytes, at most 20 MiB, `X-Content-SHA256`) | `ReadLib` |
+| `deployStage` | `POST stage` | `UpdateLib` |
+| `deployActivate` | `POST activate` | `UpdateLib` |
+| `deployRun` | `POST run` (batch) | `Run` |
+| `deployRestart` | `POST restart` (streaming) | `Run` |
+| `deployRelease` | `POST release` | `Run` |
+| `deployHealth` | `GET runs/{runId}/health` (streaming) | `Get` |
+
+- A **generation** pairs a complete set of lib versions with an immutable configuration snapshot
+  (`configRef`, `configDigest`: entry point, arguments, Spark settings, env with secret references only,
+  secret files, sizing, max duration). Every activation increases the application's **epoch**.
+- While no generation is active, runs behave as always (latest lib versions, the current settings);
+  versions uploaded by a stage are used only through a generation, never as "the latest". While
+  one is active, every new run, manual or not, uses exactly its lib versions and configuration;
+  later uploads and settings edits take effect only through a new generation.
+- Every run records the generation and epoch it was submitted under, its configuration reference and the
+  SHA-256 of each file.
+- Stage, activate and run take an `idempotencyKey`: the same key returns the same result.
+- Lib versions of a staged or retained generation cannot be deleted, and an application with generations
+  cannot be deleted.
+- Streaming applications (`deployCurrent` says `workloadType: streaming` and the stall window) are
+  restarted, not run: `deployRestart` takes a 30-minute restart lease (automatic restarts wait while it
+  is held), checks that the active run is the expected one (or none), cancels it, waits until no driver
+  or executor pod is left and starts a run pinned to the generation, then releases the lease.
+- `deployHealth` reports a streaming run as `progressing` (micro-batch commits of its queries in the
+  default checkpoint root since it started, the newest within the stall window), `running_unverified`
+  (no such evidence, e.g. queries with their own checkpoint location), `stalled` or `failed` (ended).
+- An active generation fixes the application's kind: it cannot be switched between batch and streaming.
 
 ### What you can do
 

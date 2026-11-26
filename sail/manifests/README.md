@@ -69,6 +69,10 @@ service account its runs use to reach the catalogs.
 - **Main file** — the file name of the Python file that starts the job, e.g. `main.py`.
 - **Streaming job** — off: a batch job that runs to completion; on: runs until stopped (see *Streaming applications*).
 - **Arguments and environment** — passed to every run as `sys.argv` and env (a run can override both).
+  Credentials go in the app's **Secrets** (write-only): an env entry `{"secretRef": "<key>"}` reaches the
+  driver from a per-run Kubernetes Secret, never in the run's files or any response; plain values that look
+  like credentials are refused. **Secret files** mount a secret read-only at `/var/run/secrets/tangram/<path>`
+  on the driver and workers. Per-run Secrets are deleted when the run ends.
 - **Driver sizing** and **max duration** — the run's driver; a run that exceeds the duration is failed.
 - **Workers** (optional) — without workers the job runs inside the driver (local mode). With
   workers, the driver starts up to *max workers* workers on demand; *max
@@ -131,6 +135,41 @@ Set under **⋯ → Run settings → Notifications and restarts**:
   dropped and the count starts again. Errors a retry would
   repeat (bad SQL, missing modules, too few task slots) are not retried. Turn it on only when the job
   is safe to rerun after a partial write, and mind that a Flow that starts the job may retry too.
+### AI SRE deploys (`ai-sre-deploy/v1`)
+
+The app implements the `ai-sre-deploy/v1` capability for **batch** applications, so AI SRE can deploy a
+fix to a Python file, prove it and roll it back. (The app manifest has no capability field yet; this section
+and the OpenAPI descriptions declare it.) Operation ids, under `/api/v1/applications/{app}/deploy/`:
+
+| Operation id | Request | Action |
+|---|---|---|
+| `deployCurrent` | `GET current` | `Get` |
+| `deployRunFacts` | `GET runs/{runId}/facts` | `Get` |
+| `deployLastGood` | `GET last-good?before=<instant>` | `Get` |
+| `deployRuns` | `GET runs?epoch=<n>&cursor=&limit=` | `Get` |
+| `deployConfigRefCurrent` | `GET config-refs/current` | `Get` |
+| `deployDownload` | `GET libs/{lib}/versions/{version}/content` (bytes, at most 20 MiB, `X-Content-SHA256`) | `ReadLib` |
+| `deployStage` | `POST stage` | `UpdateLib` |
+| `deployActivate` | `POST activate` | `UpdateLib` |
+| `deployRun` | `POST run` | `Run` |
+
+- A **generation** pairs a complete set of lib versions with an immutable configuration snapshot
+  (`configRef`, `configDigest`: entry file, arguments, env with secret references, secret files, sizing, max
+  duration, run retention). Every
+  activation increases the application's **epoch**.
+- While no generation is active, runs behave as always (latest lib versions, the current settings). While
+  one is active, every new run, manual or not, uses exactly its lib versions and configuration; later
+  uploads and settings edits take effect only through a new generation.
+- Every run records the generation and epoch it was submitted under, its configuration reference and the
+  SHA-256 of each file (recorded at upload; files uploaded before this have none and cannot be patched:
+  upload them again as a new version).
+- Responses never carry secret values: references stay `{"secretRef": key}`; credential-looking plain values and
+  arguments are `"<hidden>"`.
+- Stage, activate and run take an `idempotencyKey`: the same key returns the same result.
+- Lib versions of a staged or retained generation cannot be deleted, and an application with generations
+  cannot be deleted.
+- Streaming applications are not supported yet: stage, activate and run refuse them, and an application
+  with an active generation cannot be turned into a streaming one.
 
 ## Streaming applications
 

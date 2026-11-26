@@ -11,7 +11,7 @@ local storageBucket = deps.bucketClaim.bucket()
   recommendedReplica = 1
   containers = List(new deployment.ContainerMeta {
     name = "sail-server"
-    image = "ghcr.io/tangram-data/tangram-sail-server:0.1.14@sha256:aecb8e832b6914c92ccd1a4ce5bc0816cd5a2e5433c57fa24188b8f77a41eb5d"
+    image = "ghcr.io/tangram-data/tangram-sail-server:0.1.15@sha256:3a1e9fa2db6b25ac3d06bb3042d4c51b2b1d1e008f01c61d6fb80171f57be8b9"
   })
   observability = new deployment.ComponentObservability {
     traces = "otlp"

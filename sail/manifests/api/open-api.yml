@@ -586,6 +586,227 @@ paths:
                 $ref: '#/components/schemas/RunLogs'
         default:
           $ref: '#/components/responses/Error'
+  # ---- ai-sre-deploy/v1 (batch applications; streaming applications get "not supported for streaming applications
+  # yet" from stage, activate and run). Fixed operation ids: deployCurrent, deployRunFacts, deployLastGood, deployRuns,
+  # deployDownload, deployStage, deployActivate, deployRun, deployConfigRefCurrent.
+  /api/v1/applications/{app}/deploy/current:
+    get:
+      operationId: deployCurrent
+      tags: [SailService]
+      summary: >-
+        ai-sre-deploy/v1. What new runs execute: the active generation (artifacts, configRef, configDigest, redacted
+        configuration) and the activation epoch; with no generation active, the implicit state (latest ready lib
+        versions, excluding deploy-staged ones, and a snapshot of the current spec; generation absent).
+      parameters:
+        - $ref: '#/components/parameters/app'
+      responses:
+        '200':
+          description: The current deployment
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeployCurrent'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/v1/applications/{app}/deploy/runs/{runId}/facts:
+    get:
+      operationId: deployRunFacts
+      tags: [SailService]
+      summary: >-
+        ai-sre-deploy/v1. The exact record of a run: status, generation and submission epoch (absent for runs submitted
+        before deploys existed), artifacts with digests, effective configuration reference (per-run overrides
+        included), declared source, failure text, timestamps.
+      parameters:
+        - $ref: '#/components/parameters/app'
+        - $ref: '#/components/parameters/runId'
+      responses:
+        '200':
+          description: Run facts
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeployRunFacts'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/v1/applications/{app}/deploy/last-good:
+    get:
+      operationId: deployLastGood
+      tags: [SailService]
+      summary: ai-sre-deploy/v1. Facts of the newest succeeded run that ended before `before` (404 when there is none).
+      parameters:
+        - $ref: '#/components/parameters/app'
+        - name: before
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date-time
+      responses:
+        '200':
+          description: Run facts
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeployRunFacts'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/v1/applications/{app}/deploy/runs:
+    get:
+      operationId: deployRuns
+      tags: [SailService]
+      summary: >-
+        ai-sre-deploy/v1. Runs submitted under an activation epoch, in submission order, each with its generation and
+        configuration digest. Epoch 0 holds runs submitted before any activation.
+      parameters:
+        - $ref: '#/components/parameters/app'
+        - name: epoch
+          in: query
+          required: true
+          schema:
+            type: integer
+            format: int64
+        - name: cursor
+          in: query
+          description: nextCursor of the previous page.
+          schema:
+            type: string
+        - name: limit
+          in: query
+          description: Default 50, at most 200.
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: A page of runs
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeployRunsPage'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/v1/applications/{app}/deploy/config-refs/current:
+    get:
+      operationId: deployConfigRefCurrent
+      tags: [SailService]
+      summary: >-
+        ai-sre-deploy/v1. The configuration reference of the application's current spec (an immutable snapshot, created
+        on first request; the same content always has the same reference).
+      parameters:
+        - $ref: '#/components/parameters/app'
+      responses:
+        '200':
+          description: The configuration reference
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeployConfigRef'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/v1/applications/{app}/deploy/libs/{lib}/versions/{version}/content:
+    get:
+      operationId: deployDownload
+      tags: [SailService]
+      summary: >-
+        ai-sre-deploy/v1. The complete bytes of a lib version (at most 20 MiB), verified against the SHA-256 recorded
+        at upload before they are sent.
+      parameters:
+        - $ref: '#/components/parameters/app'
+        - $ref: '#/components/parameters/lib'
+        - $ref: '#/components/parameters/version'
+      responses:
+        '200':
+          description: The file's bytes
+          headers:
+            X-Content-SHA256:
+              description: Hex SHA-256 of the bytes.
+              schema:
+                type: string
+            Content-Length:
+              schema:
+                type: integer
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        default:
+          $ref: '#/components/responses/Error'
+  /api/v1/applications/{app}/deploy/stage:
+    post:
+      operationId: deployStage
+      tags: [SailService]
+      summary: >-
+        ai-sre-deploy/v1. Stage a complete artifact inventory (uploads get the next MAJOR.MINOR.PATCH version of their
+        lib; keeps are verified by SHA-256; an artifact of the base generation not listed is removed) with an existing
+        configuration reference whose digest must equal expectedConfigDigest (409 otherwise). Nothing becomes active.
+        At most 20 artifacts, 20 MiB per upload, 64 MiB per request. The same idempotencyKey returns the same result.
+      parameters:
+        - $ref: '#/components/parameters/app'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeployStageRequest'
+      responses:
+        '200':
+          description: The staged bundle
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeployStageResult'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/v1/applications/{app}/deploy/activate:
+    post:
+      operationId: deployActivate
+      tags: [SailService]
+      summary: >-
+        ai-sre-deploy/v1. Atomically activate a staged bundle or a retained generation if the active generation and
+        epoch are still expectedGeneration (absent = none active) and expectedEpoch; otherwise 409 (errorCode
+        DeployStale, detail = the current generation and epoch). Generations are retained. The same idempotencyKey
+        returns the same result.
+      parameters:
+        - $ref: '#/components/parameters/app'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeployActivateRequest'
+      responses:
+        '200':
+          description: The activation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeployActivation'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/v1/applications/{app}/deploy/run:
+    post:
+      operationId: deployRun
+      tags: [SailService]
+      summary: >-
+        ai-sre-deploy/v1. Submit a run of exactly that generation's artifacts and configuration, only while epoch is the
+        active epoch (409 otherwise). The same idempotencyKey returns the same run.
+      parameters:
+        - $ref: '#/components/parameters/app'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeployRunRequest'
+      responses:
+        '200':
+          description: The submitted run
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SailRun'
+        default:
+          $ref: '#/components/responses/Error'
 components:
   parameters:
     app:
@@ -878,6 +1099,29 @@ components:
     RunStatus:
       type: string
       enum: [Pending, Running, Succeeded, Failed, Cancelled]
+    EnvValue:
+      description: A plain value, or a reference to a key of this app's secrets (resolved at run submission, never returned as a value).
+      oneOf:
+        - type: string
+        - type: object
+          required: [secretRef]
+          additionalProperties: false
+          properties:
+            secretRef:
+              type: string
+              pattern: '^[A-Za-z_][A-Za-z0-9_]{0,63}$'
+    SecretFile:
+      description: A secret of this app mounted read-only for every run (driver and workers) at /var/run/secrets/tangram/<path>.
+      type: object
+      required: [secretRef, path]
+      additionalProperties: false
+      properties:
+        secretRef:
+          type: string
+          pattern: '^[A-Za-z_][A-Za-z0-9_]{0,63}$'
+        path:
+          type: string
+          pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$'
     SailApplicationSpec:
       type: object
       required: [name, mainFile]
@@ -896,7 +1140,7 @@ components:
         env:
           type: object
           additionalProperties:
-            type: string
+            $ref: '#/components/schemas/EnvValue'
         driver:
           $ref: '#/components/schemas/PodResources'
         worker:
@@ -945,6 +1189,11 @@ components:
           $ref: '#/components/schemas/StateStoreSpec'
         engine:
           $ref: '#/components/schemas/EngineSpec'
+        secretFiles:
+          type: array
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/SecretFile'
     StateStoreSpec:
       type: object
       description: >-
@@ -1072,7 +1321,7 @@ components:
         env:
           type: object
           additionalProperties:
-            type: string
+            $ref: '#/components/schemas/EnvValue'
         worker:
           $ref: '#/components/schemas/WorkerSpec'
     SourceBinding:
@@ -1107,6 +1356,12 @@ components:
       type: object
       required: [name, version, fileName, libType]
       properties:
+        sha256:
+          type: string
+          description: SHA-256 of the bytes the run executes (absent on older runs).
+        sizeBytes:
+          type: integer
+          format: int64
         gitRepo:
           type: string
         gitCommit:
@@ -1134,7 +1389,7 @@ components:
         env:
           type: object
           additionalProperties:
-            type: string
+            $ref: '#/components/schemas/EnvValue'
         driver:
           $ref: '#/components/schemas/PodResources'
         worker:
@@ -1163,6 +1418,11 @@ components:
           description: Resolved from the application's run retention at submission; absent on older runs.
         engine:
           $ref: '#/components/schemas/EngineSpec'
+        secretFiles:
+          type: array
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/SecretFile'
     SailRun:
       type: object
       required: [appName, runId, status, spec, submittedAt]
@@ -1235,3 +1495,279 @@ components:
           type: integer
           format: int64
           description: That second (epoch seconds) had too many lines; only its newest are included.
+    ArtifactDescriptor:
+      type: object
+      required: [libId, fileName, libType, runtimeType, packaging, version, size]
+      properties:
+        libId:
+          type: string
+          description: The lib name.
+        fileName:
+          type: string
+        libType:
+          $ref: '#/components/schemas/LibType'
+        runtimeType:
+          type: string
+          enum: [python, data]
+        packaging:
+          type: string
+          enum: [file, wheel]
+        version:
+          type: string
+        sha256:
+          type: string
+          description: Absent only for libs uploaded before checksums were recorded.
+        size:
+          type: integer
+          format: int64
+    DeployConfig:
+      type: object
+      description: >-
+        An executable configuration (entry file, arguments, env, sizing, max duration, run retention). Responses carry a
+        review view: secret references stay references ({"secretRef": key}), credential-looking plain env values and
+        arguments are "<hidden>"; configDigest covers the stored configuration (references, never secret values).
+      required: [mainFile, args, env, driver, maxDurationMinutes, streaming, serviceAccountToken, eventLogHours, checkpointBatches]
+      properties:
+        mainFile:
+          type: string
+        args:
+          type: array
+          items:
+            type: string
+        env:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/EnvValue'
+        driver:
+          $ref: '#/components/schemas/PodResources'
+        worker:
+          $ref: '#/components/schemas/WorkerSpec'
+        maxDurationMinutes:
+          type: integer
+        streaming:
+          type: boolean
+        serviceAccountToken:
+          $ref: '#/components/schemas/ServiceAccountTokenSpec'
+        stateStore:
+          $ref: '#/components/schemas/StateStoreSpec'
+        engine:
+          $ref: '#/components/schemas/EngineSpec'
+        eventLogHours:
+          type: integer
+        checkpointBatches:
+          type: integer
+        secretFiles:
+          type: array
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/SecretFile'
+    DeployConfigRef:
+      type: object
+      required: [configRef, configDigest, config]
+      properties:
+        configRef:
+          type: string
+        configDigest:
+          type: string
+          description: SHA-256 of the stored configuration's canonical JSON (sorted keys).
+        config:
+          $ref: '#/components/schemas/DeployConfig'
+    DeployCurrent:
+      type: object
+      required: [epoch, artifacts, configRef, configDigest, config]
+      properties:
+        generation:
+          type: integer
+          format: int64
+          description: Absent while no generation is active.
+        epoch:
+          type: integer
+          format: int64
+        artifacts:
+          type: array
+          items:
+            $ref: '#/components/schemas/ArtifactDescriptor'
+        configRef:
+          type: string
+          description: While no generation is active, the snapshot of the current spec.
+        configDigest:
+          type: string
+        config:
+          $ref: '#/components/schemas/DeployConfig'
+        activeRunId:
+          type: string
+    DeployRunFacts:
+      type: object
+      required: [runId, status, artifacts, configRef, configDigest, config, submittedAt]
+      properties:
+        runId:
+          type: string
+        status:
+          $ref: '#/components/schemas/RunStatus'
+        generation:
+          type: integer
+          format: int64
+        epoch:
+          type: integer
+          format: int64
+        artifacts:
+          type: array
+          items:
+            $ref: '#/components/schemas/ArtifactDescriptor'
+        configRef:
+          type: string
+        configDigest:
+          type: string
+        config:
+          $ref: '#/components/schemas/DeployConfig'
+        source:
+          $ref: '#/components/schemas/SourceAtRun'
+        failure:
+          type: string
+        submittedAt:
+          type: string
+          format: date-time
+        startedAt:
+          type: string
+          format: date-time
+        endedAt:
+          type: string
+          format: date-time
+    DeployRunEntry:
+      type: object
+      required: [runId, status, epoch, submittedAt]
+      properties:
+        runId:
+          type: string
+        status:
+          $ref: '#/components/schemas/RunStatus'
+        generation:
+          type: integer
+          format: int64
+        epoch:
+          type: integer
+          format: int64
+        configDigest:
+          type: string
+        submittedAt:
+          type: string
+          format: date-time
+        endedAt:
+          type: string
+          format: date-time
+    DeployRunsPage:
+      type: object
+      required: [runs]
+      properties:
+        runs:
+          type: array
+          items:
+            $ref: '#/components/schemas/DeployRunEntry'
+        nextCursor:
+          type: string
+    DeployInventoryItem:
+      type: object
+      description: Exactly one of upload and keep.
+      properties:
+        upload:
+          type: object
+          required: [libId, fileName, libType, contentBase64]
+          properties:
+            libId:
+              type: string
+            fileName:
+              type: string
+            libType:
+              $ref: '#/components/schemas/LibType'
+            contentBase64:
+              type: string
+            gitCommit:
+              type: string
+              description: Full 40-character SHA the bytes were built from (declared, not verified).
+        keep:
+          type: object
+          required: [libId, version, sha256]
+          properties:
+            libId:
+              type: string
+            version:
+              type: string
+            sha256:
+              type: string
+    DeployStageRequest:
+      type: object
+      required: [idempotencyKey, inventory, configRef, expectedConfigDigest]
+      properties:
+        idempotencyKey:
+          type: string
+          maxLength: 256
+        baseGeneration:
+          type: integer
+          format: int64
+        inventory:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/DeployInventoryItem'
+        configRef:
+          type: string
+        expectedConfigDigest:
+          type: string
+    DeployStageResult:
+      type: object
+      required: [stagedId, artifacts, configRef, configDigest]
+      properties:
+        stagedId:
+          type: string
+        artifacts:
+          type: array
+          items:
+            $ref: '#/components/schemas/ArtifactDescriptor'
+        configRef:
+          type: string
+        configDigest:
+          type: string
+    DeployActivateRequest:
+      type: object
+      description: Exactly one of stagedId and generation.
+      required: [idempotencyKey, expectedEpoch]
+      properties:
+        idempotencyKey:
+          type: string
+          maxLength: 256
+        stagedId:
+          type: string
+        generation:
+          type: integer
+          format: int64
+        expectedGeneration:
+          type: integer
+          format: int64
+          description: Absent = no generation active.
+        expectedEpoch:
+          type: integer
+          format: int64
+    DeployActivation:
+      type: object
+      required: [generation, epoch]
+      properties:
+        generation:
+          type: integer
+          format: int64
+        epoch:
+          type: integer
+          format: int64
+    DeployRunRequest:
+      type: object
+      required: [idempotencyKey, generation, epoch]
+      properties:
+        idempotencyKey:
+          type: string
+          maxLength: 256
+        generation:
+          type: integer
+          format: int64
+        epoch:
+          type: integer
+          format: int64

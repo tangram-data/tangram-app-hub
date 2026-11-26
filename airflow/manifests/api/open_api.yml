@@ -6753,8 +6753,363 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  # ---- ai-sre-deploy (Airflow flavour), served by the Tangram plugin on the api-server. `app` is the DAG id. The
+  # deployable unit is the DAG repository revision (one bundle for every DAG); runs record and execute an exact commit.
+  /tangram/deploy/v1/dags/{app}/current:
+    get:
+      operationId: deployCurrent
+      tags: [TangramDeploy]
+      summary: >-
+        What new runs of the DAG execute: the DAG repository's synced revision, tracking or pinned, the branch tip, the
+        last sync error, the pin request, and the DAG's own loaded revision and import error.
+      parameters:
+        - $ref: '#/components/parameters/TangramDeployApp'
+      responses:
+        '200':
+          description: The current deployment
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TangramDeployCurrent'
+        '404':
+          $ref: '#/components/responses/TangramDeployError'
+  /tangram/deploy/v1/dags/{app}/runs/{runId}/facts:
+    get:
+      operationId: deployRunFacts
+      tags: [TangramDeploy]
+      summary: >-
+        The exact record of a DAG run: status, the revision (commit) it was created with and executed, failed tasks,
+        failure traceback, timestamps.
+      parameters:
+        - $ref: '#/components/parameters/TangramDeployApp'
+        - name: runId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Run facts
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TangramDeployRunFacts'
+        '404':
+          $ref: '#/components/responses/TangramDeployError'
+  /tangram/deploy/v1/dags/{app}/last-good:
+    get:
+      operationId: deployLastGood
+      tags: [TangramDeploy]
+      summary: Facts of the newest succeeded run that ended before `before` (404 when there is none).
+      parameters:
+        - $ref: '#/components/parameters/TangramDeployApp'
+        - name: before
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date-time
+      responses:
+        '200':
+          description: Run facts
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TangramDeployRunFacts'
+        '404':
+          $ref: '#/components/responses/TangramDeployError'
+  /tangram/deploy/v1/dags/{app}/runs:
+    get:
+      operationId: deployRuns
+      tags: [TangramDeploy]
+      summary: Runs of the DAG in creation order, from `since` (run_after) and optionally of one revision, paginated.
+      parameters:
+        - $ref: '#/components/parameters/TangramDeployApp'
+        - name: since
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date-time
+        - name: revision
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 50
+      responses:
+        '200':
+          description: A page of runs
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TangramDeployRunPage'
+    post:
+      operationId: deployTriggerRun
+      tags: [TangramDeploy]
+      summary: >-
+        Triggers a manual run; the same idempotency key returns the same run. With `expectedRevision`, refuses (409
+        RevisionMismatch) unless the DAG is loaded at that commit. 409 DagPaused / DagImportError.
+      parameters:
+        - $ref: '#/components/parameters/TangramDeployApp'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [idempotencyKey]
+              properties:
+                idempotencyKey:
+                  type: string
+                expectedRevision:
+                  type: string
+                conf:
+                  type: object
+      responses:
+        '200':
+          description: The run
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  runId:
+                    type: string
+                  revision:
+                    type: string
+                  created:
+                    type: boolean
+        '409':
+          $ref: '#/components/responses/TangramDeployError'
+  /tangram/deploy/v1/dags/{app}/pin:
+    post:
+      operationId: deployPin
+      tags: [TangramDeploy]
+      summary: >-
+        Pins the DAG repository (every DAG of the bundle) to a full commit SHA of the tracked branch's history; the DAG
+        processor applies it within seconds (state pending → applied | failed). Same key → same request.
+      parameters:
+        - $ref: '#/components/parameters/TangramDeployApp'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [revision, idempotencyKey]
+              properties:
+                revision:
+                  type: string
+                idempotencyKey:
+                  type: string
+      responses:
+        '200':
+          description: The pin request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TangramDeployPin'
+        '409':
+          $ref: '#/components/responses/TangramDeployError'
+  /tangram/deploy/v1/dags/{app}/unpin:
+    post:
+      operationId: deployUnpin
+      tags: [TangramDeploy]
+      summary: Resumes tracking the branch. Same key → same request.
+      parameters:
+        - $ref: '#/components/parameters/TangramDeployApp'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [idempotencyKey]
+              properties:
+                idempotencyKey:
+                  type: string
+      responses:
+        '200':
+          description: The unpin request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TangramDeployPin'
+        '409':
+          $ref: '#/components/responses/TangramDeployError'
 components:
   schemas:
+    TangramDeployPin:
+      type: object
+      properties:
+        bundle:
+          type: string
+        requestId:
+          type: string
+        action:
+          type: string
+          enum: [pin, unpin]
+        revision:
+          type: [string, 'null']
+        dagId:
+          type: string
+        requestedAt:
+          type: string
+          format: date-time
+        state:
+          type: string
+          enum: [pending, applied, failed, superseded]
+        error:
+          type: [string, 'null']
+    TangramDeployCurrent:
+      type: object
+      properties:
+        workload:
+          type: string
+        bundle:
+          type: string
+        source:
+          type: object
+          properties:
+            repo:
+              type: [string, 'null']
+            branch:
+              type: string
+            path:
+              type: [string, 'null']
+        mode:
+          type: string
+          enum: [tracking, pinned]
+        syncedRevision:
+          type: [string, 'null']
+        branchRevision:
+          type: [string, 'null']
+        lastSyncAt:
+          type: [string, 'null']
+        lastSyncError:
+          type: [object, 'null']
+          properties:
+            message:
+              type: string
+            at:
+              type: string
+        pin:
+          oneOf:
+            - $ref: '#/components/schemas/TangramDeployPin'
+            - type: 'null'
+        dag:
+          type: object
+          properties:
+            dagId:
+              type: string
+            loadedRevision:
+              type: [string, 'null']
+            fileloc:
+              type: [string, 'null']
+            lastParsedAt:
+              type: [string, 'null']
+            isPaused:
+              type: boolean
+            isStale:
+              type: boolean
+            importError:
+              type: [object, 'null']
+              properties:
+                message:
+                  type: string
+                at:
+                  type: string
+        repositoryDags:
+          type: array
+          description: Every active DAG of the repository; a pin moves all of them.
+          items:
+            type: string
+        activeRunId:
+          type: [string, 'null']
+    TangramDeployRunEntry:
+      type: object
+      properties:
+        runId:
+          type: string
+        status:
+          type: string
+          description: Queued | Running | Succeeded | Failed (other Airflow states capitalized)
+        revision:
+          type: [string, 'null']
+        runType:
+          type: string
+        submittedAt:
+          type: [string, 'null']
+        startedAt:
+          type: [string, 'null']
+        endedAt:
+          type: [string, 'null']
+    TangramDeployRunPage:
+      type: object
+      properties:
+        runs:
+          type: array
+          items:
+            $ref: '#/components/schemas/TangramDeployRunEntry'
+        nextCursor:
+          type: [string, 'null']
+    TangramDeployRunFacts:
+      allOf:
+        - $ref: '#/components/schemas/TangramDeployRunEntry'
+        - type: object
+          properties:
+            dagId:
+              type: string
+            state:
+              type: string
+            bundle:
+              type: [string, 'null']
+            dagVersion:
+              type: [integer, 'null']
+            triggeredBy:
+              type: [string, 'null']
+            source:
+              type: object
+              properties:
+                repo:
+                  type: [string, 'null']
+                branch:
+                  type: [string, 'null']
+                path:
+                  type: [string, 'null']
+                commit:
+                  type: [string, 'null']
+                trust:
+                  type: string
+                  enum: [bundle_version, unknown]
+            failedTasks:
+              type: array
+              items:
+                type: object
+                properties:
+                  taskId:
+                    type: string
+                  mapIndex:
+                    type: integer
+                  tryNumber:
+                    type: integer
+                  state:
+                    type: string
+            failure:
+              type: [string, 'null']
     AppBuilderMenuItemResponse:
       properties:
         name:
@@ -10524,3 +10879,25 @@ components:
         password:
           scopes: {}
           tokenUrl: /auth/token
+  parameters:
+    TangramDeployApp:
+      name: app
+      in: path
+      required: true
+      description: The DAG id (the deploy workload).
+      schema:
+        type: string
+  responses:
+    TangramDeployError:
+      description: A typed refusal or conflict
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              errorCode:
+                type: string
+              message:
+                type: string
+              detail:
+                type: [object, 'null']
