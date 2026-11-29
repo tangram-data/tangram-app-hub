@@ -33,7 +33,7 @@ sailManager: deployment.AppComponentSpec = new deployment.AppComponentSpec {
         "K8S_NAMESPACE", deploymentRuntime.context.k8sNamespace,
         "TANGRAM_CORE_SERVICE_URI", deploymentRuntime.context.tangramOSPublicUrl,
         // Sail fork build (branch rebase/lineage-listener): vended credentials, streaming, Kafka, the Sail UI.
-        "SAIL_IMAGE", "ghcr.io/tangram-data/sail:0.7.2-streaming.5@sha256:4e7929e7f3a384d5175d1d7455ab583bda21bdf85adbcc5ccea9f581797b2efc",
+        "SAIL_IMAGE", "ghcr.io/tangram-data/sail:0.7.2-streaming.6@sha256:0d77eaede5ad2a626bcd78d27b86604c925b5f4f31b7e85b6e1c0bd791aa1dd5",
         "BUCKET_NAME", storageBucket.name,
         "SAIL_APP_JDBC_URL", "jdbc:postgresql://\(database.host):\(database.port)/\(database.name)",
         "SAIL_APP_JDBC_USER", dbSecrets.user,
