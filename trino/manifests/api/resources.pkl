@@ -24,14 +24,14 @@ TrinoCluster = new resources.ResourceTypeDefinition {
       new resources.Role {
         name = "maintainer"
         permissions = List(
-          "Get", "List", "Configure", "Stop", "Start", "GetEndpoints", "GetInstances", "GetInstanceLogs", "GetConnectionDetails", "EnsureCatalog", "StageDeltaTable"
+          "Get", "List", "Configure", "Stop", "Start", "GetEndpoints", "GetInstances", "GetInstanceLogs", "GetNodes", "GetNode", "DrainNode", "GetConnectionDetails", "EnsureCatalog", "StageDeltaTable"
         )
-        description = "Configure sizing, stop and start, inspect instances and logs. Cannot create or decommission the cluster."
+        description = "Configure sizing, stop and start, drain workers, inspect instances, node load, running queries and logs. Cannot create or decommission the cluster."
       },
       new resources.Role {
         name = "viewer"
-        permissions = List("Get", "List", "GetEndpoints", "GetInstances", "GetConnectionDetails", "EnsureCatalog", "StageDeltaTable")
-        description = "Read-only — see the cluster, its endpoints and instances, and query it through the SQL proxy."
+        permissions = List("Get", "List", "GetEndpoints", "GetInstances", "GetNodes", "GetConnectionDetails", "EnsureCatalog", "StageDeltaTable")
+        description = "Read-only — see the cluster, its endpoints, instances and node load, and query it through the SQL proxy."
       }
     )
     actions = List(
@@ -133,6 +133,36 @@ TrinoCluster = new resources.ResourceTypeDefinition {
         doc = "Tail of one coordinator or worker's logs (debugging aid)."
         openApiMapping = new resources.OpenApiMapping {
           operationId = "getTrinoClusterInstanceLogs"
+          resourceNameTemplate = "[{{parameters.name}}]"
+        }
+      },
+      new resources.Action {
+        name = "GetNodes"
+        effect = Stateless
+        idempotent = true
+        doc = "Each node's load now: CPU, JVM heap, query memory, tasks and drivers, Trino state."
+        openApiMapping = new resources.OpenApiMapping {
+          operationId = "getTrinoClusterNodes"
+          resourceNameTemplate = "[{{parameters.name}}]"
+        }
+      },
+      new resources.Action {
+        name = "GetNode"
+        effect = Stateless
+        idempotent = true
+        doc = "One node: its load, the queries using it (user and SQL), and the worker operation on it."
+        openApiMapping = new resources.OpenApiMapping {
+          operationId = "getTrinoClusterNode"
+          resourceNameTemplate = "[{{parameters.name}}]"
+        }
+      },
+      new resources.Action {
+        name = "DrainNode"
+        effect = Reversible
+        idempotent = false
+        doc = "Drain one worker: running queries finish, then it is removed and replaced. Refused while another worker operation runs."
+        openApiMapping = new resources.OpenApiMapping {
+          operationId = "drainTrinoClusterNode"
           resourceNameTemplate = "[{{parameters.name}}]"
         }
       },

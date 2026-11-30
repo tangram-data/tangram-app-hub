@@ -73,7 +73,11 @@ delete+insert, seeds, snapshots, tests); models build into an Iceberg catalog. d
   removed; if load returns during a drain, the worker is put back to work instead. At most one scaling step every two
   minutes; workers that can't be scheduled are reported on the cluster. The cluster page shows ready/target workers.
 - **Stop** scales the cluster to zero; **Start** brings it back. A stopped cluster does not start on queries.
-- **Instances** shows the coordinator and worker pods and their logs.
+- **Instances** shows the coordinator and workers with live CPU and query-memory bars. Open one for its load, its
+  lifecycle, the queries running on it (with the Tangram user who runs each one) and its logs; **Drain** takes a worker
+  out of service gracefully (running queries finish) and starts a replacement.
+- Queries run in Trino as the Tangram user (or service account) behind them, so Trino's own query lists show who
+  ran what.
 - **Delete** removes the pods, credentials and the engine service account. Iceberg tables are not touched.
 
 ## Limits (0.1.0)

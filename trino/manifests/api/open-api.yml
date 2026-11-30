@@ -557,8 +557,9 @@ paths:
     post:
       tags:
       - TrinoService
-      summary: Create or repair the cluster's long-lived Iceberg catalog for a Tangram
-        catalog and return its physical name; only for the Tangram SQL proxy (EnsureCatalog).
+      summary: Create or repair the cluster's long-lived Iceberg or Delta catalog
+        for a Tangram catalog and return its physical name; only for the Tangram SQL
+        proxy (EnsureCatalog).
       operationId: ensureTrinoEngineCatalog
       parameters:
       - name: name
@@ -834,8 +835,211 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/SqlDiagnosticError'
+  /api/v1/clusters/{name}/nodes:
+    get:
+      tags:
+      - TrinoService
+      summary: 'Each node''s load now: CPU, JVM heap, query memory, tasks and drivers,
+        Trino state.'
+      operationId: getTrinoClusterNodes
+      parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/NodeLoad'
+        '400':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BusinessError'
+        '401':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthenticationError'
+        '403':
+          description: No privilege
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnauthorizedError'
+        '404':
+          description: Not Found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotFoundError'
+        '409':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConflictError'
+        '500':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TechnicalError'
+        default:
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SqlDiagnosticError'
+  /api/v1/clusters/{name}/nodes/{pod}:
+    get:
+      tags:
+      - TrinoService
+      summary: 'One node: its load, the queries using it, and the worker operation
+        on it.'
+      operationId: getTrinoClusterNode
+      parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: pod
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NodeDetail'
+        '400':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BusinessError'
+        '401':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthenticationError'
+        '403':
+          description: No privilege
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnauthorizedError'
+        '404':
+          description: Not Found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotFoundError'
+        '409':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConflictError'
+        '500':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TechnicalError'
+        default:
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SqlDiagnosticError'
+  /api/v1/clusters/{name}/nodes/{pod}/drain:
+    post:
+      tags:
+      - TrinoService
+      summary: 'Drain one worker: running queries finish, then it is removed and replaced.'
+      operationId: drainTrinoClusterNode
+      parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: pod
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ''
+        '400':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BusinessError'
+        '401':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthenticationError'
+        '403':
+          description: No privilege
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnauthorizedError'
+        '404':
+          description: Not Found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotFoundError'
+        '409':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConflictError'
+        '500':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TechnicalError'
+        default:
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SqlDiagnosticError'
 components:
   schemas:
+    AuthenticationError:
+      required:
+      - message
+      - errorType
+      type: object
+      properties:
+        message:
+          type: string
+        errorType:
+          type: string
     AutoscalingSpec:
       required:
       - minWorkers
@@ -848,16 +1052,6 @@ components:
         maxWorkers:
           type: integer
           format: int32
-    AuthenticationError:
-      required:
-      - message
-      - errorType
-      type: object
-      properties:
-        message:
-          type: string
-        errorType:
-          type: string
     BusinessError:
       required:
       - message
@@ -895,6 +1089,10 @@ components:
         status:
           type: string
         stoppedByUser:
+          type: boolean
+        coordinatorId:
+          type: string
+        sessionUsers:
           type: boolean
     ClusterEndpoints:
       required:
@@ -939,6 +1137,13 @@ components:
           format: date-time
         message:
           type: string
+        ip:
+          type: string
+        lastExit:
+          type: string
+        cpuRequestMilli:
+          type: integer
+          format: int32
     ClusterStatus:
       type: string
       enum:
@@ -999,26 +1204,6 @@ components:
           type: boolean
         kind:
           type: string
-    StageDeltaTableRequest:
-      required:
-      - workspace
-      - database
-      - table
-      type: object
-      properties:
-        workspace:
-          type: string
-        database:
-          type: string
-        table:
-          type: string
-    StagedDeltaTable:
-      required:
-      - location
-      type: object
-      properties:
-        location:
-          type: string
     InitializeClusterRequest:
       required:
       - name
@@ -1055,6 +1240,116 @@ components:
       type: object
     Lexical:
       type: object
+    NodeDetail:
+      required:
+      - instance
+      - load
+      type: object
+      properties:
+        instance:
+          $ref: '#/components/schemas/ClusterInstance'
+        load:
+          $ref: '#/components/schemas/NodeLoad'
+        queries:
+          type: array
+          items:
+            $ref: '#/components/schemas/NodeQuery'
+        operation:
+          $ref: '#/components/schemas/NodeOperation'
+        currentConfig:
+          type: boolean
+        queriesError:
+          type: string
+    NodeLoad:
+      required:
+      - pod
+      - role
+      - cpuRequestCores
+      type: object
+      properties:
+        pod:
+          type: string
+        role:
+          type: string
+        state:
+          type: string
+        cpuCores:
+          type: number
+          format: double
+        cpuRequestCores:
+          type: number
+          format: double
+        heapUsedBytes:
+          type: integer
+          format: int64
+        heapMaxBytes:
+          type: integer
+          format: int64
+        memoryReservedBytes:
+          type: integer
+          format: int64
+        memoryRevocableBytes:
+          type: integer
+          format: int64
+        memoryMaxBytes:
+          type: integer
+          format: int64
+        runningTasks:
+          type: integer
+          format: int32
+        runningDrivers:
+          type: integer
+          format: int64
+        queuedDrivers:
+          type: integer
+          format: int64
+        uptime:
+          type: string
+        version:
+          type: string
+        error:
+          type: string
+    NodeOperation:
+      required:
+      - kind
+      type: object
+      properties:
+        kind:
+          type: string
+        reason:
+          type: string
+        since:
+          type: string
+          format: date-time
+    NodeQuery:
+      required:
+      - queryId
+      - state
+      - user
+      - query
+      type: object
+      properties:
+        queryId:
+          type: string
+        state:
+          type: string
+        user:
+          type: string
+        account:
+          type: string
+        source:
+          type: string
+        query:
+          type: string
+        tasks:
+          type: integer
+          format: int32
+        memoryBytes:
+          type: integer
+          format: int64
+        elapsedMillis:
+          type: integer
+          format: int64
     NodeSpec:
       required:
       - cpuMilli
@@ -1219,6 +1514,26 @@ components:
           type: string
         provenance:
           type: string
+    StageDeltaTableRequest:
+      required:
+      - workspace
+      - database
+      - table
+      type: object
+      properties:
+        workspace:
+          type: string
+        database:
+          type: string
+        table:
+          type: string
+    StagedDeltaTable:
+      required:
+      - location
+      type: object
+      properties:
+        location:
+          type: string
     StatementMappingUnsupported:
       type: object
     Syntax:
@@ -1267,7 +1582,6 @@ components:
         liveWorkers:
           type: integer
           format: int32
-          description: Ready workers of the current run, as last observed.
         scaling:
           type: string
     TrinoClusterList:
