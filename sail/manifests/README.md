@@ -10,6 +10,34 @@ PostgreSQL client, from SQL notebooks, dashboards and flows.
 A workspace can run **several clusters**, each with its own name and sizing, all deployed into the
 app and each registered as its own SQL engine. An idle cluster costs only its driver.
 
+## What's new
+
+**0.1.13** (engine `sail:0.7.2-streaming.7`, amd64 and arm64)
+
+- **Exactly-once Kafka sink** — `option("deliveryGuarantee", "exactly-once")` writes each output
+  row once, as seen by `read_committed` consumers, across failures and restarts (see *Writing
+  Kafka*).
+
+**0.1.12** (engine `sail:0.7.2-streaming.6`)
+
+- **`foreach` sink** — `writeStream.foreach(writer)` in micro-batch and real-time queries (see
+  *Custom sinks: `foreach`*).
+- **Real-time autoscaling** — the dataflow engine changes a query's parallelism with its load,
+  without replaying or cancelling work (see *Autoscaling real-time queries*).
+- **Real-time restart backoff** — the delays between restarts of a failed real-time query are
+  settings (see *Restart backoff*).
+- **Faster recovery from a lost worker** — a real-time query notices a deleted worker within
+  seconds and restarts on a new one, instead of waiting two minutes.
+- **Large jobs on small clusters** — a job that needs more task slots than the cluster has (such as
+  Delta Lake `OPTIMIZE` over a whole table) runs in waves instead of failing.
+- **More resilient batch jobs** — a failed Delta Lake write task is retried instead of failing
+  the job; shuffle output lost with a worker is recomputed.
+- **Time functions in Delta Lake `OPTIMIZE`** — `current_date()`, `now()` and
+  `current_timestamp()` work in its `WHERE` clause (see *Delta Lake maintenance*).
+- **Kafka reads ask only for their topics** — a query subscribed to named topics no longer asks the
+  brokers about every topic, so it no longer causes access checks or audit entries for topics it
+  doesn't read.
+
 ---
 
 ## Cluster
@@ -233,7 +261,7 @@ catalog's owner/writer roles on the schema.
 Real-time mode (`trigger(realTime=…)`) processes records as they arrive within long-running
 batches, for sub-second latency. It supports stateless queries, unions, inner and outer stream–stream joins, and
 one stateful operator per query (`count`, `sum`, `avg`, `min`, `max` aggregations; no session windows
-or `DISTINCT` aggregates), in `update` output mode, and only these sinks: **kafka, console, memory, noop** — not tables and not
+or `DISTINCT` aggregates), in `update` output mode, and only these sinks: **kafka, foreach, console, memory, noop** — not tables and not
 `foreachBatch`. Large state can live in the **RocksDB state store** (see *State store* above).
 
 ```python
@@ -256,6 +284,148 @@ while not query.awaitTermination(60):
 
 To land real-time results in a table, write them to a Kafka topic and ingest that topic with a
 micro-batch application.
+
+#### Autoscaling real-time queries
+
+With the **dataflow** real-time engine, a query can change its parallelism (how many tasks each
+stage runs) while it runs. It scales up when its tasks are busy or its Kafka backlog grows, and
+down by at most half after a quiet period. A switch takes effect at the next commit: nothing is
+cancelled or replayed. It needs the dataflow engine and an application with **workers** (in local
+mode there are no task statistics to scale on). Autoscaling is off by default. Set it in the job before
+starting the query:
+
+```python
+spark.conf.set("spark.sail.streaming.realTime.engine", "dataflow")        # required for autoscaling
+spark.conf.set("spark.sail.streaming.realTime.autoscale.enabled", "true")
+spark.conf.set("spark.sail.streaming.realTime.autoscale.minParallelism", "2")
+spark.conf.set("spark.sail.streaming.realTime.autoscale.maxParallelism", "16")
+```
+
+| Setting (`spark.sail.streaming.realTime.autoscale.*`) | Default | What it does |
+|---|---|---|
+| `enabled` | `false` | Turns autoscaling on (needs the `dataflow` engine). |
+| `minParallelism` / `maxParallelism` | 1 / the query's starting parallelism | Bounds. Raise `maxParallelism` to let the query grow beyond where it started; it must fit in *max workers × task slots*. |
+| `targetUtilization` | 0.7 | The share of time the tasks should be busy. |
+| `scaleUpEpochs` / `scaleDownEpochs` | 2 / 10 | How many epochs must call for a change before scaling up / down. |
+| `stabilizationEpochs` | 3 | Epochs to wait after a change before the next one. |
+| `catchUpDuration` | 300 s | How fast a backlog should be worked off when scaling up for it. |
+
+Spark's `spark.streaming.dynamicAllocation.enabled`, `.minExecutors` and `.maxExecutors` work as
+aliases. A restarted query resumes at the parallelism of its last commit.
+
+#### Restart backoff
+
+After a retryable failure, a real-time query restarts inside the run with exponential backoff (as in
+Flink); planning, configuration, schema and unsupported-operation errors stop it at once. Each part is a
+setting, read when the query starts:
+
+| Setting (`spark.sail.streaming.realTime.*`) | Default |
+|---|---|
+| `restartAttempts` (restarts in a row; `0` fails the query at the first failure, negative: no limit) | `3` |
+| `restartInitialBackoff` | `1s` |
+| `restartMaxBackoff` | `60s` |
+| `restartBackoffMultiplier` | `1.5` |
+| `restartJitter` | `0.1` |
+| `restartResetAfter` (after this long without a failure, the delay and the restart count start over) | `1h` |
+
+An invalid value fails the query's start, naming the setting. These restarts are separate from
+the application's **Restart on failure**, which resubmits a failed run.
+
+### Writing Kafka
+
+The `kafka` catalog is read-only; write with the `kafka` format through the cluster's Tangram-native
+listener (port 9095), authenticated with the run's service-account token file. Grant the
+service account the topic's *writer* role. Set the bootstrap address in the application's
+environment (here `KAFKA_BOOTSTRAP`).
+
+```python
+import os
+
+kafka = {
+    "kafka.bootstrap.servers": os.environ["KAFKA_BOOTSTRAP"],            # e.g. <cluster>-kafka-bootstrap:9095
+    "kafka.security.protocol": "SASL_PLAINTEXT",
+    "kafka.sasl.mechanism": "OAUTHBEARER",
+    "kafka.sasl.jaas.config": "org.apache.kafka.common.security.oauthbearer.OAuthBearerLoginModule "
+                              f'required tokenFile="{os.environ["TANGRAM_SERVICE_ACCOUNT_TOKEN_FILE"]}";',
+}
+
+query = (
+    counts.selectExpr("CAST(user_id AS STRING) AS key", "CAST(count AS STRING) AS value")
+    .writeStream.queryName("clicks_per_user_out")
+    .format("kafka").options(**kafka)
+    .option("topic", "clicks-per-user")
+    .outputMode("update")
+    .trigger(realTime="5 seconds")
+    .start()
+)
+```
+
+The token file is renewed while the run is active, and the sink reads it again, so long runs
+keep their access.
+
+#### Exactly-once delivery
+
+By default the Kafka sink is **at-least-once**: after a failure, records of the batch being
+written can appear twice. Set `deliveryGuarantee` to `exactly-once` to deliver each row once:
+
+```python
+query = (
+    events.selectExpr("CAST(event_id AS STRING) AS key", "to_json(struct(*)) AS value")
+    .writeStream.queryName("orders_out")
+    .format("kafka").options(**kafka)
+    .option("topic", "orders-clean")
+    .option("deliveryGuarantee", "exactly-once")
+    .option("markerTopic", "orders-clean-markers")    # compacted, used only by this sink
+    .trigger(processingTime="10 seconds")
+    .start()
+)
+```
+
+- Each batch (or real-time epoch) is staged in the checkpoint and written to Kafka in
+  transactions after it commits, so **consumers must read with `isolation.level=read_committed`**.
+  Every row appears exactly once, but a batch is not visible all at once: each sink partition
+  publishes its part on its own, shortly after the commit. A Sail or Spark job reading the topic sets
+  `.option("kafka.isolation.level", "read_committed")`.
+- **Marker topic** — create it in the Kafka app with `cleanup.policy=compact` (in the topic's
+  config), one per sink. Grant the service account the *reader* and *writer* roles on it. The sink
+  checks at every start that the topic is compacted and that it still belongs to this
+  sink.
+- Works in micro-batch and real-time mode, with both real-time engines.
+- Options: `transactionalIdPrefix` (default `sail-<query id>`; two queries must not share one) and
+  `maxUnpublishedUnits` (default 2; dataflow engine only: how many committed epochs may wait to
+  be published before new ones wait). Micro-batch and the batch real-time engine publish each batch
+  before starting the next. Keep **Checkpoint batches to keep** above `maxUnpublishedUnits`.
+
+### Custom sinks: `foreach`
+
+`writeStream.foreach(writer)` calls your code for every row, in micro-batch and real-time
+queries. The writer is an object with `open(partition_id, epoch_id)`, `process(row)` and
+`close(error)`, or a plain function of a row:
+
+```python
+import json, urllib.request
+
+class Webhook:
+    def open(self, partition_id, epoch_id):
+        self.rows = []
+        return True                     # False skips this partition's rows
+    def process(self, row):
+        self.rows.append(row.asDict())
+    def close(self, error):
+        if error is None and self.rows:
+            req = urllib.request.Request("https://hooks.example.com/alerts",
+                                         data=json.dumps(self.rows, default=str).encode(),
+                                         headers={"Content-Type": "application/json"})
+            urllib.request.urlopen(req, timeout=10)
+
+alerts.writeStream.queryName("alerts_webhook").foreach(Webhook()).start()
+```
+
+An error while processing rows, or a cancelled task, is passed to `close` once `open` has
+succeeded; `close` is not guaranteed to run (a lost worker never calls it), so don't rely on it alone
+for cleanup. A retried task calls the writer again for
+the same partition and epoch, so make the writer idempotent (for example, key each write by a
+stable record id, or by `(partition_id, epoch_id)` when the partitioning is deterministic). For writes to tables, use micro-batch mode with a table sink.
 
 ### Checkpoints
 
@@ -325,6 +495,21 @@ or another workspace's catalog such as `finance_iceberg.reports.monthly`.
 - `CREATE TABLE` without `USING` creates the table in the target catalog's format.
 - Reads, `INSERT`, `CREATE TABLE … AS SELECT`, `MERGE`, `UPDATE` and `DELETE` work on Iceberg and
   Delta Lake tables alike, and a job or query can read one format and write the other.
+
+### Delta Lake maintenance
+
+Compact small files and remove old ones from a job or a SQL notebook on the cluster:
+
+```sql
+-- compact only recent partitions; time functions use the query's start time
+OPTIMIZE delta.clickstream.events WHERE event_date >= date_sub(current_date(), 1);
+
+-- delete obsolete files older than 7 days; files of the current table are kept
+VACUUM delta.clickstream.events RETAIN 168 HOURS;
+```
+
+`OPTIMIZE` over a large table runs in waves when it needs more task slots than the cluster has,
+so a small cluster finishes it too (more slowly).
 
 ## Lineage
 
