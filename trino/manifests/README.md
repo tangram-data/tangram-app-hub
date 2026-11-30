@@ -1,7 +1,7 @@
 # Trino — User Guide
 
 The Trino app runs [Trino](https://trino.io), the distributed SQL engine, in your workspace. Each cluster is one
-coordinator plus a fixed number of workers, reads and writes the **Apache Iceberg** tables of your Tangram SQL
+coordinator plus workers (a fixed count, or autoscaled between a minimum and a maximum), reads and writes the **Apache Iceberg** tables of your Tangram SQL
 catalogs, reads their Iceberg views and **Delta Lake** tables, and is registered as a SQL engine — queryable through the Tangram SQL proxy from any PostgreSQL client,
 SQL notebooks, dashboards and flows.
 
@@ -10,7 +10,7 @@ A workspace can run several clusters, each with its own name and sizing.
 ## Create a cluster
 
 Open the app, choose **New cluster**, pick a name, the number of workers (0 runs a single node that also executes
-queries) and the per-node CPU and memory. The cluster is ready when its status turns **Active** (about a minute).
+queries) or turn on **Autoscale workers** with a minimum and maximum, and the per-node CPU and memory. The cluster is ready when its status turns **Active** (about a minute).
 
 ## Grant data access
 
@@ -67,10 +67,11 @@ delete+insert, seeds, snapshots, tests); models build into an Iceberg catalog. d
 - **Configure** changes the worker count, autoscaling or node sizing. Worker count and worker CPU changes drain
   workers one at a time (running queries finish first). Changing the coordinator, worker memory or the image
   restarts the cluster (running queries fail; catalogs are re-created automatically).
-- **Autoscaling** (min/max workers): the app adds up to two workers when workers have stayed CPU-saturated with a
-  backlog, or their query memory above 85%, for a minute; it drains one idle worker after ten quiet minutes (the
+- **Autoscaling** (min/max workers): the app adds up to two workers when workers have stayed CPU-saturated (80% of
+  their requested CPU) while running queries, or their query memory above 85%, for a minute; it drains one idle worker after ten quiet minutes (the
   remaining workers would stay at most half busy). Draining lets a worker's running queries finish before it is
-  removed. At most one scaling step every two minutes; workers that can't be scheduled are reported on the cluster.
+  removed; if load returns during a drain, the worker is put back to work instead. At most one scaling step every two
+  minutes; workers that can't be scheduled are reported on the cluster. The cluster page shows ready/target workers.
 - **Stop** scales the cluster to zero; **Start** brings it back. A stopped cluster does not start on queries.
 - **Instances** shows the coordinator and worker pods and their logs.
 - **Delete** removes the pods, credentials and the engine service account. Iceberg tables are not touched.
