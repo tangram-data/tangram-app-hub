@@ -1335,7 +1335,9 @@ components:
           type: string
         user:
           type: string
-        account:
+        accountId:
+          type: string
+        accountType:
           type: string
         source:
           type: string
