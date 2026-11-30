@@ -306,6 +306,8 @@ Table = new resources.ResourceTypeDefinition {
             new resources.BodyField { path = "source.namespace[0]" },
             new resources.BodyField      { path = "source.name" }
           )
+          // the registry entry follows the rename (within the same database)
+          newName = new resources.BodyField { path = "destination.name" }
         }
       },
       new resources.Action {

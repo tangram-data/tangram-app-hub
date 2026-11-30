@@ -41,12 +41,14 @@ SELECT customer, sum(amount) FROM iceberg.sales.orders GROUP BY 1;
 | --- | --- | --- |
 | Read, insert, update, delete, merge | Yes | Yes |
 | Create a table (incl. `CREATE TABLE AS SELECT`) | Yes | Yes |
-| Drop or replace a table | Yes | Use Spark or Sail |
-| Create or drop a database | Yes | Use Spark or Sail |
-| Query views | Yes | — |
-| Create views | Use Spark, Sail or StarRocks | — |
+| Replace a table (`CREATE OR REPLACE`) | Yes | Yes |
+| Drop a table | Yes | Yes |
+| Rename a table (within its database) | Yes | Yes |
+| Create or drop a database | Yes | Yes |
+| Create, query and drop views | Yes | — |
 
-- **Views** with row filters or column masks for you are refused; query their tables directly.
+- **Views** work across engines: a view made on Trino can be read on Spark, Sail or StarRocks, and the other way
+  round. Your row filters and column masks apply inside views too.
 - **Delta:** you can also change a table's columns (`ALTER TABLE`). Trino, Spark and Sail can safely write the same
   table at the same time.
 - **dbt:** use the `tangram_trino` adapter in flows. Models are built as Iceberg tables; dbt views aren't supported.
@@ -72,7 +74,6 @@ Workers leave gracefully: they finish their running queries first. If load retur
 
 ## Not supported yet
 
-- Delta: dropping or replacing tables, creating or dropping databases (use Spark or Sail).
-- Creating Iceberg views (use Spark, Sail or StarRocks).
-- Renaming tables.
+- Changing a Delta table's comment or owner: Tangram's Delta catalog can't do this on any engine yet.
+- Moving a table to another database by renaming it (create the copy there and drop the original).
 - Connecting directly with a Trino client (use the Tangram SQL proxy).
