@@ -1,0 +1,36 @@
+import "@tangram-app-manifest/integration.pkl" as integration
+
+local tableType    = "ai.tangram/delta/Table/v1"
+local databaseType = "ai.tangram/delta/Database/v1"
+
+// Trino reads and writes Delta tables through the Trino app's long-lived Delta engine catalogs (its `tangram_delta`
+// connector: this app's Unity Catalog API as metastore, the cluster's engine identity, per-table credentials).
+// INSERT/UPDATE/DELETE/MERGE/ALTER/CREATE TABLE/CTAS run on Trino; dropping tables runs on Spark or Sail.
+local trinoInterface = new integration.AppIntegrationInterface {
+  app     = integration.TANGRAM_SQL_APP
+  name    = "queryable/trino"
+  version = "v1"
+}
+
+local trinoLib = new Dynamic { name = "delta-trino"; version = "1.0.3" }
+
+tableQueryable = new integration.IntegrationImplementation {
+  interface          = trinoInterface
+  implementationType = tableType
+  implementationSpec = new Dynamic {
+    className = "ai.tangram.os.delta.sql.trino.DeltaTrinoSqlQuerySupport"
+    lib       = trinoLib
+  }
+}
+
+// CREATE/DROP DATABASE: refused (runs on Spark or Sail)
+databaseQueryable = new integration.IntegrationImplementation {
+  interface          = trinoInterface
+  implementationType = databaseType
+  implementationSpec = new Dynamic {
+    className = "ai.tangram.os.delta.sql.trino.DeltaTrinoSqlQuerySupport"
+    lib       = trinoLib
+  }
+}
+
+implementations: List<integration.IntegrationImplementation> = List(tableQueryable, databaseQueryable)

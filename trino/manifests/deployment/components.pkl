@@ -1,0 +1,51 @@
+import "dependencies.pkl" as deps
+import "@tangram-app-manifest/deployment.pkl" as deployment
+import "@tangram-app-manifest/deployment-runtime.pkl" as deploymentRuntime
+
+local database = deps.databaseClaim.database()
+local dbSecrets = deps.databaseClaim.secrets()
+local bucket = deps.bucketClaim.bucket()
+
+@deployment.AppComponentMeta {
+  name = "trino-service"
+  // Engine-catalog DDL is serialized in process: one replica.
+  recommendedReplica = 1
+  containers = List(new deployment.ContainerMeta {
+    name = "trino-server"
+    image = "ghcr.io/tangram-data/tangram-trino-server:0.1.0"
+  })
+  observability = new deployment.ComponentObservability {
+    traces = "otlp"
+    metrics = new deployment.OtlpMetrics {}
+  }
+}
+trinoManager: deployment.AppComponentSpec = new deployment.AppComponentSpec {
+  service = new deployment.AppComponentServiceSpec {
+    port = 9897
+    targetPort = 9897
+    protocol = "TCP"
+  }
+  containers = List(
+    new deployment.AppContainerSpec {
+      ports = List(9897)
+      variables = Map(
+        "SERVER_PORT", "9897",
+        "TANGRAM_DATA_OS_WORKSPACE", deploymentRuntime.context.workspace,
+        "K8S_NAMESPACE", deploymentRuntime.context.k8sNamespace,
+        "TANGRAM_CORE_SERVICE_URI", deploymentRuntime.context.tangramOSPublicUrl,
+        "TRINO_IMAGE", "ghcr.io/tangram-data/trino:484-tangram.5",
+        "TRINO_APP_JDBC_URL", "jdbc:postgresql://\(database.host):\(database.port)/\(database.name)",
+        "TRINO_APP_JDBC_USER", dbSecrets.user,
+        "TRINO_APP_JDBC_PASSWORD", new deployment.SecretValue {
+          value = dbSecrets.password
+        },
+        // Object store of the workspace catalogs (endpoint/region only; Trino reads with vended credentials).
+        "TRINO_BUCKET_TYPE", bucket.type,
+        "TRINO_BUCKET_REGION", bucket.region ?? "",
+        "TRINO_BUCKET_ENDPOINT", bucket.endpoint ?? "",
+        "TRINO_BUCKET_PORT", "\(bucket.port ?? 0)",
+        "TRINO_BUCKET_SECURED", "\(bucket.securedConnection ?? false)"
+      )
+    }
+  )
+}

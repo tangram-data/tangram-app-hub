@@ -1,0 +1,46 @@
+import "@tangram-app-manifest/integration.pkl" as integration
+
+local tableType    = "ai.tangram/iceberg/Table/v1"
+local databaseType = "ai.tangram/iceberg/Database/v1"
+local viewType     = "ai.tangram/iceberg/View/v1"
+
+// The Trino engine (proxy dialect "trino") addresses this app's REST catalog through the cluster's long-lived engine
+// catalogs, so reads, writes and DDL are all write-through.
+local trinoInterface = new integration.AppIntegrationInterface {
+  app     = integration.TANGRAM_SQL_APP
+  name    = "queryable/trino"
+  version = "v1"
+}
+
+local trinoLib = new Dynamic { name = "iceberg-trino"; version = "1.0.5" }
+
+tableQueryable = new integration.IntegrationImplementation {
+  interface          = trinoInterface
+  implementationType = tableType
+  implementationSpec = new Dynamic {
+    className = "ai.tangram.os.iceberg.sql.trino.IcebergTrinoSqlQuerySupport"
+    lib       = trinoLib
+  }
+}
+
+// CREATE/DROP SCHEMA write-through (namespace DDL runs inside the REST catalog server).
+databaseQueryable = new integration.IntegrationImplementation {
+  interface          = trinoInterface
+  implementationType = databaseType
+  implementationSpec = new Dynamic {
+    className = "ai.tangram.os.iceberg.sql.trino.IcebergTrinoSqlQuerySupport"
+    lib       = trinoLib
+  }
+}
+
+// Views are expanded by the proxy (transpiled SQL over bootstrapped tables, in a statement-scoped Trino view).
+viewQueryable = new integration.IntegrationImplementation {
+  interface          = trinoInterface
+  implementationType = viewType
+  implementationSpec = new Dynamic {
+    className = "ai.tangram.os.iceberg.sql.trino.IcebergViewTrinoSqlQuerySupport"
+    lib       = trinoLib
+  }
+}
+
+implementations: List<integration.IntegrationImplementation> = List(tableQueryable, databaseQueryable, viewQueryable)

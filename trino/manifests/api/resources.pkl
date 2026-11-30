@@ -1,0 +1,173 @@
+import "@tangram-app-manifest/resources.pkl" as resources
+
+local Stateless = resources.Effect.Stateless
+local Reversible = resources.Effect.Reversible
+local Irreversible = resources.Effect.Irreversible
+
+// ---------------------------------------------------------------------------
+// TrinoCluster (workspace-scoped). superType SQLEngine: the core server registers the cluster as a SQL engine and
+// the SQL proxy fetches its coordinator endpoint through GetConnectionDetails and its engine catalogs through
+// EnsureCatalog (both refused to anyone but the Tangram SQL service by the app).
+// ---------------------------------------------------------------------------
+
+TrinoCluster = new resources.ResourceTypeDefinition {
+  name = "TrinoCluster"
+  doc  = "Trino cluster: one coordinator and a fixed number of workers"
+  activeVersion = "v1"
+  scopeType = resources.WORKSPACE_TYPE
+  superType = resources.SQL_ENGINE_TYPE
+  versions = List(new resources.ResourceTypeVersion {
+    version = "v1"; served = true; superTypeVersion = "v1"
+    // No owner preset: creating and decommissioning stay with the workspace admin.
+    // `viewer` is what a SQL user needs: the proxy connects through GetConnectionDetails.
+    presetRoles = List(
+      new resources.Role {
+        name = "maintainer"
+        permissions = List(
+          "Get", "List", "Configure", "Stop", "Start", "GetEndpoints", "GetInstances", "GetInstanceLogs", "GetConnectionDetails", "EnsureCatalog", "StageDeltaTable"
+        )
+        description = "Configure sizing, stop and start, inspect instances and logs. Cannot create or decommission the cluster."
+      },
+      new resources.Role {
+        name = "viewer"
+        permissions = List("Get", "List", "GetEndpoints", "GetInstances", "GetConnectionDetails", "EnsureCatalog", "StageDeltaTable")
+        description = "Read-only — see the cluster, its endpoints and instances, and query it through the SQL proxy."
+      }
+    )
+    actions = List(
+      new resources.Action {
+        name = "Create"
+        effect = Reversible
+        idempotent = false
+        doc = "Create a Trino cluster (asynchronous); the name is the caller's. Idempotent with the idempotencyKey field."
+        openApiMapping = new resources.OpenApiMapping {
+          operationId = "initializeTrinoCluster"
+          resourceNameTemplate = "[{{requestBody.name}}]"
+        }
+      },
+      new resources.Action {
+        name = "Get"
+        effect = Stateless
+        idempotent = true
+        doc = "Get the Trino cluster by name, including lifecycle status."
+        openApiMapping = new resources.OpenApiMapping {
+          operationId = "getTrinoCluster"
+          resourceNameTemplate = "[{{parameters.name}}]"
+        }
+      },
+      new resources.Action {
+        name = "List"
+        effect = Stateless
+        idempotent = true
+        doc = "List the workspace's Trino clusters."
+        openApiMapping = new resources.OpenApiMapping {
+          operationId = "listTrinoClusters"
+          resourceNameTemplate = "[]"
+        }
+      },
+      new resources.Action {
+        name = "Delete"
+        effect = Irreversible
+        idempotent = true
+        requiresConfirmation = true
+        doc = "Decommission the cluster (asynchronous): coordinator, workers, credentials, engine service account and SQL engine registration. Iceberg tables are kept."
+        openApiMapping = new resources.OpenApiMapping {
+          operationId = "deleteTrinoCluster"
+          resourceNameTemplate = "[{{parameters.name}}]"
+        }
+      },
+      new resources.Action {
+        name = "Configure"
+        effect = Reversible
+        idempotent = true
+        doc = "Change the worker count or per-node sizing (changing the coordinator restarts it)."
+        openApiMapping = new resources.OpenApiMapping {
+          operationId = "configureTrinoCluster"
+          resourceNameTemplate = "[{{parameters.name}}]"
+        }
+      },
+      new resources.Action {
+        name = "Stop"
+        effect = Reversible
+        idempotent = false
+        doc = "Stop the cluster: coordinator and workers scale to zero; start it again later."
+        openApiMapping = new resources.OpenApiMapping {
+          operationId = "stopTrinoCluster"
+          resourceNameTemplate = "[{{parameters.name}}]"
+        }
+      },
+      new resources.Action {
+        name = "Start"
+        effect = Reversible
+        idempotent = false
+        doc = "Start a stopped cluster (asynchronous)."
+        openApiMapping = new resources.OpenApiMapping {
+          operationId = "startTrinoCluster"
+          resourceNameTemplate = "[{{parameters.name}}]"
+        }
+      },
+      new resources.Action {
+        name = "GetEndpoints"
+        effect = Stateless
+        idempotent = true
+        doc = "Coordinator endpoint, SQL engine FN and the engine's service account."
+        openApiMapping = new resources.OpenApiMapping {
+          operationId = "getTrinoClusterEndpoints"
+          resourceNameTemplate = "[{{parameters.name}}]"
+        }
+      },
+      new resources.Action {
+        name = "GetInstances"
+        effect = Stateless
+        idempotent = true
+        doc = "Status of the coordinator and worker pods."
+        openApiMapping = new resources.OpenApiMapping {
+          operationId = "getTrinoClusterInstances"
+          resourceNameTemplate = "[{{parameters.name}}]"
+        }
+      },
+      new resources.Action {
+        name = "GetInstanceLogs"
+        effect = Stateless
+        idempotent = true
+        doc = "Tail of one coordinator or worker's logs (debugging aid)."
+        openApiMapping = new resources.OpenApiMapping {
+          operationId = "getTrinoClusterInstanceLogs"
+          resourceNameTemplate = "[{{parameters.name}}]"
+        }
+      },
+      new resources.Action {
+        name = "GetConnectionDetails"
+        effect = Stateless
+        idempotent = true
+        doc = "Coordinator host/port and credentials — used by the SQL proxy to connect (the app refuses any other caller)."
+        openApiMapping = new resources.OpenApiMapping {
+          operationId = "getTrinoClusterConnectionDetails"
+          resourceNameTemplate = "[{{parameters.name}}]"
+        }
+      },
+      new resources.Action {
+        name = "EnsureCatalog"
+        effect = Reversible
+        idempotent = true
+        doc = "Create or repair the cluster's Iceberg or Delta engine catalog for a Tangram catalog — used by the SQL proxy (the app refuses any other caller)."
+        openApiMapping = new resources.OpenApiMapping {
+          operationId = "ensureTrinoEngineCatalog"
+          resourceNameTemplate = "[{{parameters.name}}]"
+        }
+      },
+      new resources.Action {
+        name = "StageDeltaTable"
+        effect = Reversible
+        idempotent = false
+        doc = "Stage a new Delta table as the cluster's account for CREATE TABLE / CTAS on Delta — used by the SQL proxy (the app refuses any other caller)."
+        openApiMapping = new resources.OpenApiMapping {
+          operationId = "stageTrinoDeltaTable"
+          resourceNameTemplate = "[{{parameters.name}}]"
+        }
+      }
+    )
+  })
+}
+
+types: List<resources.ResourceTypeDefinition> = List(TrinoCluster)

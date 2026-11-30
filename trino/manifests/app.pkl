@@ -1,0 +1,11 @@
+manifestSpecVersion = "v1"
+
+appType = "App"
+group = "ai.tangram"
+name = "trino"
+version = "0.1.1"
+license = "Apache-2.0 license"
+category = "Data Processing"
+tags = List("Trino", "SQL", "Federated", "Lakehouse")
+description = "Trino distributed SQL engine over the workspace Iceberg lakehouse, queryable through the SQL proxy."
+readme = read("README.md").text
