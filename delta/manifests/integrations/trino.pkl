@@ -12,7 +12,7 @@ local trinoInterface = new integration.AppIntegrationInterface {
   version = "v1"
 }
 
-local trinoLib = new Dynamic { name = "delta-trino"; version = "1.0.3" }
+local trinoLib = new Dynamic { name = "delta-trino"; version = "1.0.0" }
 
 tableQueryable = new integration.IntegrationImplementation {
   interface          = trinoInterface

@@ -12,7 +12,7 @@ local trinoInterface = new integration.AppIntegrationInterface {
   version = "v1"
 }
 
-local trinoLib = new Dynamic { name = "iceberg-trino"; version = "1.0.5" }
+local trinoLib = new Dynamic { name = "iceberg-trino"; version = "1.0.0" }
 
 tableQueryable = new integration.IntegrationImplementation {
   interface          = trinoInterface

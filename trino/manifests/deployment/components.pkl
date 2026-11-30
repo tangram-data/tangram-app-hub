@@ -12,7 +12,7 @@ local bucket = deps.bucketClaim.bucket()
   recommendedReplica = 1
   containers = List(new deployment.ContainerMeta {
     name = "trino-server"
-    image = "ghcr.io/tangram-data/tangram-trino-server:0.1.0"
+    image = "ghcr.io/tangram-data/tangram-trino-server:0.1.0@sha256:9725e80f0d5eb0c1089f3ba24e0b744299d56b9baa0259944b1746cfe8d7b2f9"
   })
   observability = new deployment.ComponentObservability {
     traces = "otlp"
@@ -33,7 +33,7 @@ trinoManager: deployment.AppComponentSpec = new deployment.AppComponentSpec {
         "TANGRAM_DATA_OS_WORKSPACE", deploymentRuntime.context.workspace,
         "K8S_NAMESPACE", deploymentRuntime.context.k8sNamespace,
         "TANGRAM_CORE_SERVICE_URI", deploymentRuntime.context.tangramOSPublicUrl,
-        "TRINO_IMAGE", "ghcr.io/tangram-data/trino:484-tangram.5",
+        "TRINO_IMAGE", "ghcr.io/tangram-data/trino:484-tangram.1@sha256:d971be9455ba61a0329221d5edacbcac6ea81c04d08f242a8ccc3d334e96049a",
         "TRINO_APP_JDBC_URL", "jdbc:postgresql://\(database.host):\(database.port)/\(database.name)",
         "TRINO_APP_JDBC_USER", dbSecrets.user,
         "TRINO_APP_JDBC_PASSWORD", new deployment.SecretValue {
