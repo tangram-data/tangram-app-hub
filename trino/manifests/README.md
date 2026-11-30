@@ -1,88 +1,112 @@
 # Trino — User Guide
 
-The Trino app runs [Trino](https://trino.io), the distributed SQL engine, in your workspace. Each cluster is one
-coordinator plus workers (a fixed count, or autoscaled between a minimum and a maximum), reads and writes the **Apache Iceberg** tables of your Tangram SQL
-catalogs, reads their Iceberg views and **Delta Lake** tables, and is registered as a SQL engine — queryable through the Tangram SQL proxy from any PostgreSQL client,
-SQL notebooks, dashboards and flows.
+Trino is a fast SQL engine for large data. This app runs Trino clusters in your workspace. A cluster can query and
+change the **Iceberg** and **Delta Lake** tables in your workspace's catalogs.
 
-A workspace can run several clusters, each with its own name and sizing.
+You query a cluster like any other Tangram SQL engine: from the SQL workspace, notebooks, dashboards, flows, or any
+PostgreSQL client connected to the Tangram SQL proxy.
+
+A workspace can have several clusters, each with its own name and size.
 
 ## Create a cluster
 
-Open the app, choose **New cluster**, pick a name, the number of workers (0 runs a single node that also executes
-queries) or turn on **Autoscale workers** with a minimum and maximum, and the per-node CPU and memory. The cluster is ready when its status turns **Active** (about a minute).
+1. Open the app and choose **New cluster**.
+2. Give it a name.
+3. Choose how many workers it has:
+   - a fixed number (0 means one machine does everything, fine for small data), or
+   - turn on **Autoscale workers** and set a minimum and maximum; the app adds and removes workers as the load
+     changes.
+4. Pick the CPU and memory for the coordinator and for each worker.
 
-## Grant data access
+The cluster is ready when its status shows **Active**, usually after about a minute.
 
-A cluster reads and writes data as **its own service account** (shown on the cluster page), never as the
-querying user. Grant that account roles on the databases the cluster should use:
+## Give the cluster access to your data
 
-- Iceberg: the `ai.tangram/iceberg` Table `reader` (read-only) or `owner` (create and write) role on a database's
-  tables, and the View `reader` role to read its views.
-- Delta: the `ai.tangram/delta` Database `viewer` role and the Table `reader` role (`writer` to write, `owner` for
-  `CREATE TABLE` and `ALTER TABLE`).
-- Creating and dropping databases (`CREATE SCHEMA` / `DROP SCHEMA`, e.g. a dbt project's schema): the Iceberg
-  Database `owner` role on `<workspace>/*`, plus the View `owner` role on `<workspace>/*/*` scoped to the databases
-  `<workspace>/*` (Trino lists a database's views before dropping it). `DROP SCHEMA IF EXISTS` of a missing database
-  is a no-op.
+A cluster reads and writes data with **its own service account**, shown on the cluster page. Grant that account roles
+on the data it should use:
 
-Queries are still authorized per user by the SQL proxy (the user needs access to the table *and* the cluster's
-account does); a missing cluster grant is refused up front with what to grant.
+| To let the cluster… | Grant its service account |
+| --- | --- |
+| read Iceberg tables | `ai.tangram/iceberg` Table **reader** |
+| create and change Iceberg tables | `ai.tangram/iceberg` Table **owner** |
+| read Iceberg views | `ai.tangram/iceberg` View **reader** |
+| read Delta tables | `ai.tangram/delta` Database **viewer** and Table **reader** |
+| write to Delta tables | `ai.tangram/delta` Table **writer** |
+| create or change Delta tables | `ai.tangram/delta` Table **owner** |
+| create and drop databases (for example a dbt project's schema) | Iceberg Database **owner** on `<workspace>/*`, and View **owner** on `<workspace>/*/*` |
 
-Users need the cluster's **viewer** role to query it.
+Each person still needs access too: a query only runs if **both** the person **and** the cluster may read the
+table. If the cluster is missing a role, the error says which role to grant.
+
+To query a cluster, a person needs the cluster's **viewer** role.
 
 ## Query
 
-Pick the cluster as the engine in the SQL workspace, or connect with a PostgreSQL client to the SQL proxy and run
-Trino SQL, naming tables as `<catalog>.<database>.<table>`:
+Choose the cluster as the engine in the SQL workspace, then write normal Trino SQL. Name tables in full, as
+`catalog.database.table`:
 
 ```sql
 SELECT customer, sum(amount) FROM iceberg.sales.orders GROUP BY 1;
-CREATE TABLE iceberg.sales.daily AS SELECT date_trunc('day', ts) AS day, sum(amount) AS total
+
+CREATE TABLE iceberg.sales.daily AS
+  SELECT date_trunc('day', ts) AS day, sum(amount) AS total
   FROM iceberg.sales.orders GROUP BY 1;
+
 INSERT INTO iceberg.sales.orders VALUES (4, 'dave', 3.5, TIMESTAMP '2026-11-04 09:00:00');
 ```
 
-Reads, `INSERT`, `UPDATE`, `DELETE`, `MERGE`, `CREATE TABLE [AS]`, `DROP TABLE` and `CREATE/DROP SCHEMA` run
-natively in Trino against the workspace Iceberg catalog. Table data is accessed with short-lived credentials the
-catalog vends per table.
+### What you can do on Iceberg and Delta
 
-**Iceberg views** (written by any engine) are read through Trino: the SQL proxy expands the view, transpiling its SQL
-to Trino, and checks each base table against the reading user. A view over tables that have row filters or column
-masks for that user is refused on Trino (they can't be applied inside the view yet); query the tables directly.
-Views must name their tables as `<catalog>.<database>.<table>`.
+| | Iceberg | Delta Lake |
+| --- | --- | --- |
+| Read (`SELECT`) | Yes | Yes |
+| Change rows (`INSERT`, `UPDATE`, `DELETE`, `MERGE`) | Yes | Yes |
+| Create tables (`CREATE TABLE`, `CREATE TABLE AS SELECT`) | Yes | Yes |
+| Drop or replace a table | Yes | No — use Spark or Sail |
+| Create or drop a database | Yes | No — use Spark or Sail |
+| Query views | Yes | — |
+| Create views | No — use Spark, Sail or StarRocks | — |
 
-**Delta Lake** tables are read and written on Trino: `SELECT`, `INSERT`, `UPDATE`, `DELETE`, `MERGE`,
-`ALTER TABLE` (columns, properties), `CREATE TABLE` and `CREATE TABLE ... AS SELECT` (the Delta catalog assigns the
-location). Every query reads the table's latest commit; writes commit straight to the Delta log with conditional
-writes, so concurrent writers (Trino, Spark, Sail) are safe. `CREATE OR REPLACE`, `DROP TABLE` and Delta databases
-run on Spark or Sail. The cluster image (`ghcr.io/tangram-data/trino`) adds a small
-connector that uses the Delta catalog's Unity Catalog API as metastore and its per-table credentials for storage.
+Some details:
 
-**dbt**: flows run dbt on a Trino cluster with the `tangram_trino` adapter (tables, incremental append / merge /
-delete+insert, seeds, snapshots, tests); models build into an Iceberg catalog. dbt views are not supported.
+- **Views:** a view made by any engine can be queried on Trino. If a table inside the view has row filters or
+  column masks for you, Trino can't apply them inside the view yet, so it refuses the view; query the tables
+  directly instead.
+- **Delta:** Trino always reads a table's latest data, and can change a table's columns and properties
+  (`ALTER TABLE`). It is safe to write to the same Delta table from Trino, Spark and Sail at the same time.
+- **dbt:** flows can run dbt on a Trino cluster (adapter `tangram_trino`). Models are built as Iceberg tables; dbt
+  views are not supported.
 
-## Operate
+## Scaling
 
-- **Configure** changes the worker count, autoscaling or node sizing. Worker count and worker CPU changes drain
-  workers one at a time (running queries finish first). Changing the coordinator, worker memory or the image
-  restarts the cluster (running queries fail; catalogs are re-created automatically).
-- **Autoscaling** (min/max workers): the app adds up to two workers when workers have stayed CPU-saturated (80% of
-  their requested CPU) while running queries, or their query memory above 85%, for a minute; it drains one idle worker after ten quiet minutes (the
-  remaining workers would stay at most half busy). Draining lets a worker's running queries finish before it is
-  removed; if load returns during a drain, the worker is put back to work instead. At most one scaling step every two
-  minutes; workers that can't be scheduled are reported on the cluster. The cluster page shows ready/target workers.
-- **Stop** scales the cluster to zero; **Start** brings it back. A stopped cluster does not start on queries.
-- **Instances** shows the coordinator and workers with live CPU and query-memory bars. Open one for its load, its
-  lifecycle, the queries running on it (with the Tangram user who runs each one) and its logs; **Drain** takes a worker
-  out of service gracefully (running queries finish) and starts a replacement.
-- Queries run in Trino as the Tangram user (or service account) behind them, so Trino's own query lists show who
-  ran what.
-- **Delete** removes the pods, credentials and the engine service account. Iceberg tables are not touched.
+With **Autoscale workers** on, the app watches the workers:
 
-## Limits (0.1.0)
+- **Adding:** if the workers stay busy for a minute (CPU above 80% of what they were given while running queries,
+  or query memory above 85%), it adds up to two workers.
+- **Removing:** after ten quiet minutes, it removes one worker.
+- It changes the size at most once every two minutes, and never goes below the minimum or above the maximum.
 
-- Delta tables are dropped or replaced, and Delta databases created and dropped, on Spark or Sail; Iceberg views are
-  read-only (create views on Spark, Sail or StarRocks).
-- `ALTER TABLE ... RENAME` is not supported.
-- The coordinator is reachable only inside the cluster, through the SQL proxy.
+A worker is always removed **gracefully**: it stops taking new work, finishes the queries it is running, and only
+then shuts down. If the load comes back while a worker is shutting down, it goes back to work instead.
+
+## Watch and manage a cluster
+
+- **Settings** changes the number of workers, autoscaling, or the CPU and memory.
+  - Changing the number of workers or the workers' CPU replaces workers one at a time. Running queries finish
+    first.
+  - Changing the coordinator, or the workers' memory, restarts the whole cluster. Queries running at that moment
+    fail.
+- **Instances** lists the coordinator and the workers, with live CPU and memory bars. Click one to see its load, the
+  queries it ran in the last 15 minutes, and its logs. Click a query to see its full SQL, where its time went, any
+  error, and its query plan. **Drain** retires one worker gracefully and starts a new one in its place.
+- Queries show the Tangram user or service account who ran them.
+- **Stop** shuts the cluster down; **Start** brings it back. A stopped cluster does not start by itself when someone
+  queries it.
+- **Delete** removes the cluster and its service account. Your tables are not touched.
+
+## Not supported yet
+
+- Dropping or replacing a Delta table, and creating or dropping a Delta database. Use Spark or Sail.
+- Creating Iceberg views. Use Spark, Sail or StarRocks.
+- Renaming a table (`ALTER TABLE … RENAME`).
+- Connecting to a cluster directly with a Trino client. Use the Tangram SQL proxy instead.
