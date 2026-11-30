@@ -24,7 +24,7 @@ TrinoCluster = new resources.ResourceTypeDefinition {
       new resources.Role {
         name = "maintainer"
         permissions = List(
-          "Get", "List", "Configure", "Stop", "Start", "GetEndpoints", "GetInstances", "GetInstanceLogs", "GetNodes", "GetNode", "DrainNode", "GetConnectionDetails", "EnsureCatalog", "StageDeltaTable"
+          "Get", "List", "Configure", "Stop", "Start", "GetEndpoints", "GetInstances", "GetInstanceLogs", "GetNodes", "GetNode", "DrainNode", "GetQuery", "ExplainQuery", "GetConnectionDetails", "EnsureCatalog", "StageDeltaTable"
         )
         description = "Configure sizing, stop and start, drain workers, inspect instances, node load, running queries and logs. Cannot create or decommission the cluster."
       },
@@ -163,6 +163,26 @@ TrinoCluster = new resources.ResourceTypeDefinition {
         doc = "Drain one worker: running queries finish, then it is removed and replaced. Refused while another worker operation runs."
         openApiMapping = new resources.OpenApiMapping {
           operationId = "drainTrinoClusterNode"
+          resourceNameTemplate = "[{{parameters.name}}]"
+        }
+      },
+      new resources.Action {
+        name = "GetQuery"
+        effect = Stateless
+        idempotent = true
+        doc = "A recent query in full: timing and work, its error, the tables it read, its stages and their plans."
+        openApiMapping = new resources.OpenApiMapping {
+          operationId = "getTrinoClusterQuery"
+          resourceNameTemplate = "[{{parameters.name}}]"
+        }
+      },
+      new resources.Action {
+        name = "ExplainQuery"
+        effect = Stateless
+        idempotent = true
+        doc = "Plan a recent query's statement again with the optimizer's estimates (EXPLAIN; the statement is not run)."
+        openApiMapping = new resources.OpenApiMapping {
+          operationId = "explainTrinoClusterQuery"
           resourceNameTemplate = "[{{parameters.name}}]"
         }
       },

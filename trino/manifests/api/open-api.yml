@@ -1028,6 +1028,140 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/SqlDiagnosticError'
+  /api/v1/clusters/{name}/queries/{queryId}:
+    get:
+      tags:
+      - TrinoService
+      summary: 'A recent query in full: timing and work, its error, the tables it
+        read, its stages and their plans.'
+      operationId: getTrinoClusterQuery
+      parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: queryId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QueryDetail'
+        '400':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BusinessError'
+        '401':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthenticationError'
+        '403':
+          description: No privilege
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnauthorizedError'
+        '404':
+          description: Not Found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotFoundError'
+        '409':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConflictError'
+        '500':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TechnicalError'
+        default:
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SqlDiagnosticError'
+  /api/v1/clusters/{name}/queries/{queryId}/explain:
+    get:
+      tags:
+      - TrinoService
+      summary: A recent query's statement planned again with the optimizer's estimates
+        (EXPLAIN; not run).
+      operationId: explainTrinoClusterQuery
+      parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: queryId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QueryPlan'
+        '400':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BusinessError'
+        '401':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthenticationError'
+        '403':
+          description: No privilege
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnauthorizedError'
+        '404':
+          description: Not Found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotFoundError'
+        '409':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConflictError'
+        '500':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TechnicalError'
+        default:
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SqlDiagnosticError'
 components:
   schemas:
     AuthenticationError:
@@ -1240,6 +1374,10 @@ components:
       type: object
     Lexical:
       type: object
+    Map_String:
+      type: object
+      additionalProperties:
+        type: string
     NodeDetail:
       required:
       - instance
@@ -1385,10 +1523,156 @@ components:
       type: object
     ParserTimeout:
       type: object
+    PlanNode:
+      required:
+      - name
+      - descriptor
+      type: object
+      properties:
+        name:
+          type: string
+        descriptor:
+          $ref: '#/components/schemas/Map_String'
+        details:
+          type: array
+          items:
+            type: string
+        children:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlanNode'
     PolicyDenied:
       type: object
     PolicyUnsupported:
       type: object
+    QueryDetail:
+      required:
+      - queryId
+      - state
+      - stats
+      - pruned
+      type: object
+      properties:
+        queryId:
+          type: string
+        state:
+          type: string
+        stats:
+          $ref: '#/components/schemas/QueryStats'
+        error:
+          $ref: '#/components/schemas/QueryError'
+        tables:
+          type: array
+          items:
+            type: string
+        warnings:
+          type: array
+          items:
+            type: string
+        stages:
+          type: array
+          items:
+            $ref: '#/components/schemas/QueryStage'
+        pruned:
+          type: boolean
+    QueryError:
+      required:
+      - message
+      type: object
+      properties:
+        name:
+          type: string
+        errorType:
+          type: string
+        message:
+          type: string
+        stack:
+          type: array
+          items:
+            type: string
+    QueryPlan:
+      required:
+      - queryId
+      - text
+      type: object
+      properties:
+        queryId:
+          type: string
+        text:
+          type: string
+    QueryStage:
+      required:
+      - stageId
+      - state
+      type: object
+      properties:
+        stageId:
+          type: string
+        state:
+          type: string
+        subStages:
+          type: array
+          items:
+            type: string
+        tasks:
+          type: integer
+          format: int32
+        cpuMillis:
+          type: integer
+          format: int64
+        scheduledMillis:
+          type: integer
+          format: int64
+        inputRows:
+          type: integer
+          format: int64
+        outputRows:
+          type: integer
+          format: int64
+        peakMemoryBytes:
+          type: integer
+          format: int64
+        plan:
+          $ref: '#/components/schemas/PlanNode'
+    QueryStats:
+      type: object
+      properties:
+        queuedMillis:
+          type: integer
+          format: int64
+        analysisMillis:
+          type: integer
+          format: int64
+        planningMillis:
+          type: integer
+          format: int64
+        executionMillis:
+          type: integer
+          format: int64
+        elapsedMillis:
+          type: integer
+          format: int64
+        cpuMillis:
+          type: integer
+          format: int64
+        processedRows:
+          type: integer
+          format: int64
+        processedBytes:
+          type: integer
+          format: int64
+        physicalInputBytes:
+          type: integer
+          format: int64
+        outputRows:
+          type: integer
+          format: int64
+        peakMemoryBytes:
+          type: integer
+          format: int64
+        spilledBytes:
+          type: integer
+          format: int64
     ReportDefect:
       type: object
     RequestSupport:
