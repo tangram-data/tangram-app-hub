@@ -64,8 +64,13 @@ delete+insert, seeds, snapshots, tests); models build into an Iceberg catalog. d
 
 ## Operate
 
-- **Configure** changes the worker count or node sizing. Changing the coordinator restarts it (running queries
-  fail; catalogs are re-created automatically).
+- **Configure** changes the worker count, autoscaling or node sizing. Worker count and worker CPU changes drain
+  workers one at a time (running queries finish first). Changing the coordinator, worker memory or the image
+  restarts the cluster (running queries fail; catalogs are re-created automatically).
+- **Autoscaling** (min/max workers): the app adds up to two workers when workers have stayed CPU-saturated with a
+  backlog, or their query memory above 85%, for a minute; it drains one idle worker after ten quiet minutes (the
+  remaining workers would stay at most half busy). Draining lets a worker's running queries finish before it is
+  removed. At most one scaling step every two minutes; workers that can't be scheduled are reported on the cluster.
 - **Stop** scales the cluster to zero; **Start** brings it back. A stopped cluster does not start on queries.
 - **Instances** shows the coordinator and worker pods and their logs.
 - **Delete** removes the pods, credentials and the engine service account. Iceberg tables are not touched.
@@ -75,5 +80,4 @@ delete+insert, seeds, snapshots, tests); models build into an Iceberg catalog. d
 - Delta tables are dropped or replaced, and Delta databases created and dropped, on Spark or Sail; Iceberg views are
   read-only (create views on Spark, Sail or StarRocks).
 - `ALTER TABLE ... RENAME` is not supported.
-- Fixed worker count (no autoscaling).
 - The coordinator is reachable only inside the cluster, through the SQL proxy.

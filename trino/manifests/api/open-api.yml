@@ -836,6 +836,18 @@ paths:
                 $ref: '#/components/schemas/SqlDiagnosticError'
 components:
   schemas:
+    AutoscalingSpec:
+      required:
+      - minWorkers
+      - maxWorkers
+      type: object
+      properties:
+        minWorkers:
+          type: integer
+          format: int32
+        maxWorkers:
+          type: integer
+          format: int32
     AuthenticationError:
       required:
       - message
@@ -949,6 +961,10 @@ components:
           $ref: '#/components/schemas/NodeSpec'
         worker:
           $ref: '#/components/schemas/NodeSpec'
+        autoscaling:
+          $ref: '#/components/schemas/AutoscalingSpec'
+        disableAutoscaling:
+          type: boolean
     ConflictError:
       required:
       - message
@@ -1019,6 +1035,8 @@ components:
           $ref: '#/components/schemas/NodeSpec'
         idempotencyKey:
           type: string
+        autoscaling:
+          $ref: '#/components/schemas/AutoscalingSpec'
     InspectSql:
       type: object
     InstanceLogs:
@@ -1243,6 +1261,15 @@ components:
           format: date-time
         serviceAccount:
           type: string
+        targetWorkers:
+          type: integer
+          format: int32
+        liveWorkers:
+          type: integer
+          format: int32
+          description: Ready workers of the current run, as last observed.
+        scaling:
+          type: string
     TrinoClusterList:
       type: object
       properties:
@@ -1269,6 +1296,8 @@ components:
           $ref: '#/components/schemas/NodeSpec'
         image:
           type: string
+        autoscaling:
+          $ref: '#/components/schemas/AutoscalingSpec'
     UnauthorizedError:
       required:
       - message
