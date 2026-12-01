@@ -69,8 +69,17 @@ Workers leave gracefully: they finish their running queries first. If load retur
   - Coordinator size or worker memory: the cluster restarts; running queries fail.
 - **Instances:** live CPU and memory per machine. Click one for its recent queries (last 15 minutes) and logs;
   click a query for its SQL, timing, error and plan. **Drain** replaces one worker gracefully.
+- **Restart coordinator** (in the ⋯ menu): starts a new coordinator, for example when it's stuck or out of memory.
+  Running queries fail; workers and catalogs reconnect on their own.
 - **Stop / Start:** a stopped cluster doesn't start by itself on a query.
 - **Delete:** removes the cluster. Your tables are kept.
+
+## Monitoring
+
+Each cluster gets a dashboard (**Monitoring** on the cluster page) and five alerts: coordinator down, a node out of
+memory or crashed, heap nearly full, queries waiting with no room to add workers, and queries failing. Each alert's
+runbook note says what to check and which action fixes it, so whoever is notified, or the AI SRE agent, can act on it.
+**Recent failures** lists the queries that failed in the last minutes and why.
 
 ## Not supported yet
 
