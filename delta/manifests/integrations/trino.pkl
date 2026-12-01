@@ -5,14 +5,15 @@ local databaseType = "ai.tangram/delta/Database/v1"
 
 // Trino reads and writes Delta tables through the Trino app's long-lived Delta engine catalogs (its `tangram_delta`
 // connector: this app's Unity Catalog API as metastore, the cluster's engine identity, per-table credentials).
-// INSERT/UPDATE/DELETE/MERGE/ALTER/CREATE TABLE/CTAS run on Trino; dropping tables runs on Spark or Sail.
+// All DML and DDL (CREATE/CTAS, CREATE OR REPLACE, ALTER, DROP, CREATE/DROP SCHEMA) run on Trino; renames go
+// through this app's Rename action.
 local trinoInterface = new integration.AppIntegrationInterface {
   app     = integration.TANGRAM_SQL_APP
   name    = "queryable/trino"
   version = "v1"
 }
 
-local trinoLib = new Dynamic { name = "delta-trino"; version = "1.0.0" }
+local trinoLib = new Dynamic { name = "delta-trino"; version = "1.0.1" }
 
 tableQueryable = new integration.IntegrationImplementation {
   interface          = trinoInterface

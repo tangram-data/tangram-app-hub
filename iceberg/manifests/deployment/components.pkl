@@ -12,7 +12,7 @@ local storageBucket = deps.storageBucketClaim.bucket()
   recommendedReplica = 3
   containers = List(new deployment.ContainerMeta {
     name = "catalog-server"
-    image = "ghcr.io/tangram-data/tangram-iceberg-catalog:0.2.6"
+    image = "ghcr.io/tangram-data/tangram-iceberg-catalog:0.2.7@sha256:9e516b76ba31fb14e5c717093474a5e4ba575773b40e162e73b9c0d67adabe09"
   })
   // Push OTLP traces + JVM-runtime metrics to the platform collector; the collector derives the
   // workspace from the namespace and the tangram router fans out to {tenant}-traces / {tenant}-metrics.
