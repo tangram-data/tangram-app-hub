@@ -1,0 +1,20 @@
+import "@tangram-app-manifest/ui.pkl" as ui
+
+logo = "static/trino.svg"
+
+uiPattern = new ui.UriPattern {
+  pattern = ".*"
+}
+
+deployment: ui.UIDeployment = new {
+  mode = "Proxy"
+  uriPatterns = List(uiPattern)
+}
+
+resourceTypeIcons {
+  ["TrinoCluster"] = "static/trino.svg"
+}
+
+resourceTypeUri {
+  ["TrinoCluster"] = "/clusters/{{names[1]}}"
+}

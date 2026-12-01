@@ -3,8 +3,9 @@
 Delta Lake is an open table format with ACID transactions, time travel and schema evolution on
 object storage. This app runs a Delta Lake catalog for the workspace. It speaks the Unity Catalog
 REST API (`/api/2.1/unity-catalog`), so Sail, Spark and DuckDB can read and write the same tables.
-StarRocks reads them (read-only) through the StarRocks app's Delta engine catalogs; grant the
-StarRocks cluster's service account the Database `viewer` and Table `reader` roles on the databases it may read.
+StarRocks reads them (read-only) and Trino reads, writes and creates tables (INSERT, UPDATE, DELETE, MERGE, ALTER, CREATE TABLE [AS]) through
+their apps' Delta engine catalogs; grant the cluster's service account the Database `viewer` role and the Table
+`reader` role (or `writer`, for Trino writes) on the databases it may use.
 
 - One catalog per workspace, named `delta`. Databases (schemas) and tables live in Tangram storage
   folders; access follows the Database and Table roles.
@@ -22,6 +23,7 @@ StarRocks cluster's service account the Database `viewer` and Table `reader` rol
 | Spark | Delta Lake 4.3.1 (`delta-spark`): read, write, DDL |
 | DuckDB / Duckling | DuckDB 2.0.0 with its `delta` extension: read, INSERT |
 | StarRocks | StarRocks 4.1.6 (Tangram build): read-only |
+| Trino | Trino 484 with Tangram's `tangram_delta` connector: read, INSERT/UPDATE/DELETE/MERGE, ALTER, CREATE TABLE [AS] |
 
 ## Create a database
 
@@ -68,7 +70,7 @@ VACUUM delta.sales.orders RETAIN 168 HOURS;
 REORG TABLE delta.sales.orders APPLY (PURGE);
 ```
 
-StarRocks and DuckDB don't run Delta maintenance.
+StarRocks, Trino and DuckDB don't run Delta maintenance.
 
 ### Trademarks
 

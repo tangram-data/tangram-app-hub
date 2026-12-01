@@ -1,0 +1,12 @@
+import "@tangram-app-manifest/infra.pkl" as infra
+
+// App state (cluster records, engine identities and catalogs) lives in a platform-managed PostgreSQL database.
+databaseClaim: infra.PostgresqlDatabaseClaim = new {
+  resourceName = "db"
+}
+
+// The object store the workspace catalogs live on: Trino needs its endpoint/region (data access itself uses
+// credentials the Iceberg catalog vends per table; these bucket keys are never given to Trino).
+bucketClaim: infra.StorageBucketClaim = new {
+  resourceName = "storageBucket"
+}

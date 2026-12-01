@@ -600,6 +600,67 @@ paths:
         required: true
         schema:
           type: string
+    patch:
+      tags:
+      - UnityCatalog
+      summary: Rename a table within its database.
+      operationId: updateTable
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateTable'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TableInfo'
+        '400':
+          description: Invalid argument
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UcError'
+        '401':
+          description: Unauthenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UcError'
+        '403':
+          description: Permission denied
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UcError'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UcError'
+        '409':
+          description: Already exists
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UcError'
+        '500':
+          description: Internal error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UcError'
+      security: *id001
+      parameters:
+      - name: full_name
+        in: path
+        required: true
+        schema:
+          type: string
   /api/2.1/unity-catalog/tables/{full_name}/stats:
     get:
       tags:
@@ -1144,6 +1205,13 @@ components:
                   type: string
               engine_info:
                 type: string
+    UpdateTable:
+      type: object
+      required:
+      - new_name
+      properties:
+        new_name:
+          type: string
     TableInfo:
       type: object
       properties:
