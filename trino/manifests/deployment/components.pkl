@@ -12,7 +12,7 @@ local bucket = deps.bucketClaim.bucket()
   recommendedReplica = 1
   containers = List(new deployment.ContainerMeta {
     name = "trino-server"
-    image = "ghcr.io/tangram-data/tangram-trino-server:0.1.0@sha256:931978586a8bfbbde4e8e144e1145a20a10086503bca29bf707e17497d0db3a3"
+    image = "ghcr.io/tangram-data/tangram-trino-server:0.1.0@sha256:53d6a558067505d36cabbec5421ff65b2c6d058e33ad56303f0ae54aa467cb33"
   })
   observability = new deployment.ComponentObservability {
     traces = "otlp"
