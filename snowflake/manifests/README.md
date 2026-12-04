@@ -97,6 +97,45 @@ When configuring the Snowflake connector in Tangram, supply the **PAT in the pas
 
 ---
 
+## Per-user login (OAuth)
+
+Instead of one shared user, each person can connect their own Snowflake login. Queries then run in Snowflake as
+that person, with their own roles and grants. Scheduled flows run as the person who published them.
+
+1. As ACCOUNTADMIN, create an OAuth integration. Use the redirect URI shown in the app's Snowflake settings in
+   Tangram (it ends in `/api/core/v1/engine-oauth/callback/com.snowflake/snowflake`):
+
+   ```sql
+   CREATE SECURITY INTEGRATION TANGRAM_OAUTH
+     TYPE = OAUTH
+     ENABLED = TRUE
+     OAUTH_CLIENT = CUSTOM
+     OAUTH_CLIENT_TYPE = 'CONFIDENTIAL'
+     OAUTH_REDIRECT_URI = 'https://<your-tangram>/api/core/v1/engine-oauth/callback/com.snowflake/snowflake'
+     OAUTH_ENFORCE_PKCE = TRUE
+     OAUTH_ISSUE_REFRESH_TOKENS = TRUE
+     OAUTH_REFRESH_TOKEN_VALIDITY = 7776000
+     OAUTH_USE_SECONDARY_ROLES = IMPLICIT;
+   SELECT SYSTEM$SHOW_OAUTH_CLIENT_SECRETS('TANGRAM_OAUTH');
+   ```
+
+   For a local `http://localhost` Tangram add `OAUTH_ALLOW_NON_TLS_REDIRECT_URI = TRUE`.
+2. In the app settings set `authMode` to `oauth`, paste the client id and secret, and leave the user/password empty.
+3. Each person opens Settings → Connections → Snowflake → Connect.
+
+Good to know:
+
+- Snowflake blocks ACCOUNTADMIN, ORGADMIN, GLOBALORGADMIN and SECURITYADMIN for OAuth logins. People whose
+  default role is one of these must change it, or set `oauthRole`.
+- A login lasts `OAUTH_REFRESH_TOKEN_VALIDITY` (at most 90 days). Tangram warns 7 days ahead; set
+  `oauthRefreshTokenDays` to the same number of days.
+- The catalog is imported with the sync user's login (`oauthSyncUser`, default: the admin who installs). It runs
+  once that person connects, or when an admin clicks Sync catalog.
+- Snowflake has no way to revoke an issued access token; disconnecting stops new ones. Lower
+  `OAUTH_ACCESS_TOKEN_VALIDITY` (default 10 minutes) if that matters.
+
+---
+
 ## Using Snowflake with Tangram SQL
 
 ### Federating a Snowflake Database
