@@ -165,6 +165,17 @@ jdbc:postgresql://<your-tangram-sql-service-url>/<snowflake-warehouse-sql-engine
 
 ---
 
+### Reading Snowflake Iceberg tables from DuckDB (Duckling)
+
+Snowflake-managed Iceberg tables can be read from Duckling instances, without a Snowflake warehouse. Duckling reads
+the table files directly through Snowflake's Iceberg catalog (Horizon). Tangram's row filters and column masks still
+apply. Reads only.
+
+- Shared-token mode: Tangram uses the access token (PAT) with the default role. The role needs `USAGE` on the
+  database and schema and `SELECT` on the table.
+- Per-user login: Tangram tries each person's own Snowflake login. If Snowflake's catalog refuses it, the query
+  fails with a plain message; use shared-token mode for these reads.
+
 ## References
 
 - [Creating Custom Roles — Snowflake Documentation](https://docs.snowflake.com/en/user-guide/security-access-control-configure#creating-custom-roles)
