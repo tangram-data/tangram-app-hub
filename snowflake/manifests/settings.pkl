@@ -33,7 +33,7 @@ settings: List<manifest.ConfigField> = List(
   new manifest.ConfigField {
     name        = "oauthSyncUser"
     required    = false
-    description = "Per-user login: Tangram user ID whose Snowflake login imports the catalog. Leave empty to use the admin running the import (the installer, or whoever clicks Sync catalog)."
+    description = "Per-user login: Tangram user ID whose Snowflake login imports the catalog. Leave empty to use the admin who installed the app."
     default     = ""
   },
   new manifest.ConfigField {
