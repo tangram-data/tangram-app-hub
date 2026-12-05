@@ -24,7 +24,7 @@ Install the Snowflake connector from App Hub into your workspace and enter:
 | Field | What to enter |
 |---|---|
 | `accountIdentifier` | Snowflake account identifier, such as `myorg-myaccount`. |
-| `user` (secret) | The integration user's username. |
+| `user` (secret) | The integration user's Snowflake **login name** (`LOGIN_NAME` in `DESCRIBE USER`), which can differ from the user's name. |
 | `password` (secret) | That user's **PAT**, supplied in the password field. |
 | `defaultRole` | Optional role to use for the connection. |
 | `defaultWarehouse` | Optional default warehouse. |
@@ -219,7 +219,7 @@ that person, with their own roles and grants. Scheduled flows run as the person 
    ```
 
    For a local `http://localhost` Tangram add `OAUTH_ALLOW_NON_TLS_REDIRECT_URI = TRUE`.
-   Upgrading from 0.2.x: the redirect URI changed. Run
+   Upgrading an install whose integration still points at the older `.../engine-oauth/callback/...` URI: run
    `ALTER SECURITY INTEGRATION TANGRAM_OAUTH SET OAUTH_REDIRECT_URI = '<the new URI>'` and have everyone reconnect.
 2. In the app settings set `authMode` to `oauth` and leave the user/password empty. Under Sign-in, paste the
    client ID and secret from the query above (they stay with this install).
