@@ -11,7 +11,7 @@ local storageBucket = deps.bucketClaim.bucket()
   recommendedReplica = 1
   containers = List(new deployment.ContainerMeta {
     name = "spark-server"
-    image = "ghcr.io/tangram-data/tangram-spark-server:0.1.7@sha256:44de3c53c9bf513a092c77140f2c0998df9bd682fa0514724e69335a98322bf3"
+    image = "ghcr.io/tangram-data/tangram-spark-server:0.1.8@sha256:75bdfcb150ec27cd1496b7507fed2cdb4459809fc031030687496753b891f4b0"
   })
   observability = new deployment.ComponentObservability {
     traces = "otlp"
