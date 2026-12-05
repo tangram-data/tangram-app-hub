@@ -1,0 +1,44 @@
+import "@tangram-app-manifest/connector.pkl" as connector
+import "@tangram-app-manifest/oauth.pkl" as oauthTypes
+
+// Snowflake has no REST API proxied through Tangram (queries go through the SQL gateway), so there is no
+// apiSpecFile: this file only declares how people sign in. Per-user login (authMode = oauth) uses the customer's
+// own Snowflake security integration: the host comes from the account setting and the OAuth client is entered
+// per install.
+auth = new connector.ConnectorAuth { httpHeaders = Map() }
+endpointOverridable = false
+endpointRequired = false
+endpointHostAllowlist = List()
+
+// Fields the published tangram-app-manifest 1.0.0 schema knows, checked by its types.
+local signIn = new oauthTypes.OAuth2AuthCode {
+  authorizationUrl = "https://{{settings.accountIdentifier}}.snowflakecomputing.com/oauth/authorize"
+  tokenUrl = "https://{{settings.accountIdentifier}}.snowflakecomputing.com/oauth/token-request"
+  // Snowflake has no revoke endpoint: disconnect only drops Tangram's copy.
+  // refresh_token keeps the login; the role scope is left out when oauthRole is empty.
+  scopes = List("refresh_token", "session:role:{{settings.oauthRole}}")
+  // keys of this install's secrets (SELECT SYSTEM$SHOW_OAUTH_CLIENT_SECRETS('<integration>'))
+  clientIdSecret = "oauthClientId"
+  clientSecretSecret = "oauthClientSecret"
+  callbackPath = "/api/core/v1/connector-oauth/callback/com.snowflake/snowflake"
+  tokenAuthMethod = "ClientSecretBasic"
+  pkce = true
+  // access tokens live 10 minutes by default (as short as 60 s)
+  refreshWindowSeconds = 120
+  // everyone connects their own login; queries run in Snowflake as that person
+  connectionScope = new oauthTypes.PerUserOnly {}
+}
+
+// Customer-hosted fields (tangram-app-manifest > 1.0.0 types them; added as plain values until then).
+oauth = (signIn.toDynamic()) {
+  // the account setting may only pick a host under snowflakecomputing.com
+  hostAllowlist = List("*.snowflakecomputing.com")
+  // each customer has its own integration: the client id and secret are entered per install
+  clientCredentials = "Install"
+  // the shared access-token mode keeps working; OAuth applies only with authMode = oauth
+  enabledWhen = new Dynamic { setting = "authMode"; value = "oauth" }
+  // an app admin may connect one shared login for automation with no person behind it
+  sharedFallback = true
+  // the integration's OAUTH_REFRESH_TOKEN_VALIDITY in days, to warn people before their login ends
+  refreshTokenDays = "{{settings.oauthRefreshTokenDays}}"
+}

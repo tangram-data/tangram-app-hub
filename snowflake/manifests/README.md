@@ -102,8 +102,8 @@ When configuring the Snowflake connector in Tangram, supply the **PAT in the pas
 Instead of one shared user, each person can connect their own Snowflake login. Queries then run in Snowflake as
 that person, with their own roles and grants. Scheduled flows run as the person who published them.
 
-1. As ACCOUNTADMIN, create an OAuth integration. Use the redirect URI shown in the app's Snowflake settings in
-   Tangram (it ends in `/api/core/v1/engine-oauth/callback/com.snowflake/snowflake`):
+1. As ACCOUNTADMIN, create an OAuth integration. Use the redirect URI shown under Sign-in in the app's settings in
+   Tangram (it ends in `/api/core/v1/connector-oauth/callback/com.snowflake/snowflake`):
 
    ```sql
    CREATE SECURITY INTEGRATION TANGRAM_OAUTH
@@ -111,7 +111,7 @@ that person, with their own roles and grants. Scheduled flows run as the person 
      ENABLED = TRUE
      OAUTH_CLIENT = CUSTOM
      OAUTH_CLIENT_TYPE = 'CONFIDENTIAL'
-     OAUTH_REDIRECT_URI = 'https://<your-tangram>/api/core/v1/engine-oauth/callback/com.snowflake/snowflake'
+     OAUTH_REDIRECT_URI = 'https://<your-tangram>/api/core/v1/connector-oauth/callback/com.snowflake/snowflake'
      OAUTH_ENFORCE_PKCE = TRUE
      OAUTH_ISSUE_REFRESH_TOKENS = TRUE
      OAUTH_REFRESH_TOKEN_VALIDITY = 7776000
@@ -120,7 +120,10 @@ that person, with their own roles and grants. Scheduled flows run as the person 
    ```
 
    For a local `http://localhost` Tangram add `OAUTH_ALLOW_NON_TLS_REDIRECT_URI = TRUE`.
-2. In the app settings set `authMode` to `oauth`, paste the client id and secret, and leave the user/password empty.
+   Upgrading from 0.2.x: the redirect URI changed. Run
+   `ALTER SECURITY INTEGRATION TANGRAM_OAUTH SET OAUTH_REDIRECT_URI = '<the new URI>'` and have everyone reconnect.
+2. In the app settings set `authMode` to `oauth` and leave the user/password empty. Under Sign-in, paste the
+   client ID and secret from the query above (they stay with this install).
 3. Each person opens Settings → Connections → Snowflake → Connect.
 
 Good to know:
@@ -129,8 +132,10 @@ Good to know:
   default role is one of these must change it, or set `oauthRole`.
 - A login lasts `OAUTH_REFRESH_TOKEN_VALIDITY` (at most 90 days). Tangram warns 7 days ahead; set
   `oauthRefreshTokenDays` to the same number of days.
-- The catalog is imported with the sync user's login (`oauthSyncUser`, default: the admin who installs). It runs
-  once that person connects, or when an admin clicks Sync catalog.
+- The catalog is imported with the sync user's login (by default the admin who installed the app; an admin can pick
+  another person under Sign-in). It runs once that person connects, or when an admin clicks Sync catalog.
+- Jobs with no person behind them (share links, app backends) need a shared login: an app admin connects it under
+  Sign-in → Shared login for automation. Give it a least-privilege role. People never use it.
 - Snowflake has no way to revoke an issued access token; disconnecting stops new ones. Lower
   `OAUTH_ACCESS_TOKEN_VALIDITY` (default 10 minutes) if that matters.
 

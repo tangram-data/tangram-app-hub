@@ -25,18 +25,6 @@ settings: List<manifest.ConfigField> = List(
     default     = "90"
   },
   new manifest.ConfigField {
-    name        = "oauthSharedFallback"
-    required    = false
-    description = "Per-user login: 'true' lets automation with no person behind it (share links, app backends) use the shared Snowflake login an admin connects."
-    default     = "false"
-  },
-  new manifest.ConfigField {
-    name        = "oauthSyncUser"
-    required    = false
-    description = "Per-user login: Tangram user ID whose Snowflake login imports the catalog. Leave empty to use the admin who installed the app."
-    default     = ""
-  },
-  new manifest.ConfigField {
     name        = "defaultWarehouse"
     required    = false
     description = "Default warehouse to use when none is specified."
