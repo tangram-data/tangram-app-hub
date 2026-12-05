@@ -10,7 +10,7 @@ snowflakeImport = new integration.IntegrationImplementation {
   implementationType = "com.snowflake/snowflake"
   implementationSpec = new Dynamic {
     className = "ai.tangram.os.snowflake.SnowflakeResourceImport"
-    lib       = new Dynamic { name = "snowflake-import"; version = "1.1.0" }
+    lib       = new Dynamic { name = "snowflake-import"; version = "1.1.1" }
   }
 }
 
