@@ -176,6 +176,12 @@ apply. Reads only.
 - Per-user login: each person reads with their own Snowflake login and its role (Snowflake's catalog accepts the
   login as is). With `oauthRole` set, Tangram first asks the catalog for a token for that role.
 
+### Reading Snowflake Iceberg tables from ClickHouse
+
+ClickHouse engines can read the same tables, also without a Snowflake warehouse. Tangram's SQL gateway asks
+Snowflake's catalog for the table and passes ClickHouse only the short-lived storage keys the catalog hands out for
+that table; your Snowflake login or token never reaches ClickHouse. Row filters and column masks apply. Reads only.
+
 ## References
 
 - [Creating Custom Roles — Snowflake Documentation](https://docs.snowflake.com/en/user-guide/security-access-control-configure#creating-custom-roles)

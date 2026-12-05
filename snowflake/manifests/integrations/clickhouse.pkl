@@ -1,0 +1,18 @@
+import "@tangram-app-manifest/integration.pkl" as integration
+
+// ClickHouse reads Snowflake-managed Iceberg tables with the storage credentials Snowflake's Iceberg REST catalog
+// (Horizon) vends; the catalog token stays in the SQL gateway.
+clickhouseQueryable = new integration.IntegrationImplementation {
+  interface = new integration.AppIntegrationInterface {
+    app     = integration.TANGRAM_SQL_APP
+    name    = "queryable/clickhouse"
+    version = "v1"
+  }
+  implementationType = "com.snowflake/snowflake/IcebergTable/v1"
+  implementationSpec = new Dynamic {
+    className = "ai.tangram.os.snowflake.sql.clickhouse.SnowflakeIcebergClickHouseSqlQuerySupport"
+    lib       = new Dynamic { name = "snowflake-clickhouse"; version = "0.1.1" }
+  }
+}
+
+implementations: List<integration.IntegrationImplementation> = List(clickhouseQueryable)
