@@ -3,6 +3,12 @@
 Run Trino SQL clusters in your workspace to query and change your **Iceberg** and **Delta Lake** tables. Use a
 cluster like any Tangram SQL engine: SQL workspace, notebooks, dashboards, flows, or a PostgreSQL client.
 
+## Before you start
+
+Install the Iceberg or Delta catalog app for the tables you want to use. You need
+permission to create a Trino cluster and to query its datasets. A workspace admin
+may need to grant the new cluster's service account data access.
+
 ## Create a cluster
 
 1. Open the app → **New cluster** → enter a name.
@@ -20,7 +26,7 @@ The cluster uses **its own service account** (shown on its page). Grant that acc
 | --- | --- |
 | Read Iceberg tables | Iceberg Table **reader** |
 | Write or create Iceberg tables | Iceberg Table **owner** |
-| Read Iceberg views | Iceberg View **reader** |
+| Read Iceberg views | Iceberg View **viewer** |
 | Read Delta tables | Delta Database **viewer** + Table **reader** |
 | Write Delta tables | Delta Table **writer** |
 | Create or alter Delta tables | Delta Table **owner** |
@@ -32,6 +38,9 @@ role. If a role is missing, the error tells you which.
 ## Query
 
 Pick the cluster as the engine, then write Trino SQL with full table names (`catalog.database.table`):
+
+Run `SELECT 1 AS connected;` first; it should return one row containing `1`.
+Then query an existing table, replacing the example names with your own:
 
 ```sql
 SELECT customer, sum(amount) FROM iceberg.sales.orders GROUP BY 1;

@@ -1,18 +1,63 @@
-# StarRocks — User Guide
+# StarRocks
 
-The StarRocks app manages a [StarRocks](https://www.starrocks.io/) OLAP cluster on Kubernetes. It
-handles the full lifecycle: deploying the cluster through the official StarRocks Kubernetes
-Operator, initializing shared-data object storage, and registering the cluster as a SQL engine so
-it is queryable through the Tangram SQL proxy with any PostgreSQL client.
+Run a StarRocks SQL engine in your Tangram workspace for analytical queries and
+continuous Kafka ingestion. The app manages one cluster per workspace deployment,
+named `starrocks`, with storage provisioned automatically.
 
-The app manages **one cluster per workspace deployment** (fixed name `starrocks`), deployed in
-**shared-data mode** into the app's own Kubernetes cluster: stateless compute (CN) nodes with data
-on the workspace's provisioned object storage. Storage is entirely app-managed — the default
-storage volume is created automatically once the cluster is up, and credentials are never persisted
-by the app. The FE catalog metadata is kept on a persistent volume, so it survives pod restarts and
-scaling operations.
+## Run your first query
 
----
+1. Install StarRocks from App Hub and open **Initialize cluster**.
+2. Choose frontend and compute sizing. **Frontends (FE)** hold metadata and plan
+   queries; **compute nodes (CN)** execute them. Choose fixed compute capacity or
+   autoscaling, and optionally enable auto-stop.
+3. Wait for **Active**. The app registers the cluster as a SQL engine.
+4. Select it in a Tangram SQL notebook and run:
+
+   ```sql
+   SELECT 1 AS connected;
+   ```
+
+   You should get one row containing `1`.
+5. To query Iceberg or Delta tables, install the relevant catalog app, grant data
+   access to the engine's service account, and select an existing table:
+
+   ```sql
+   SELECT * FROM iceberg.sales.orders LIMIT 10;
+   -- Or read delta.sales.orders.
+   ```
+
+Use your own database and table names. The submitting user also needs Tangram
+permissions for the engine and datasets. PostgreSQL clients connect through the
+Tangram SQL proxy; the cluster's native endpoints are internal.
+
+## Ingest from Kafka
+
+Open **Ingestion** to create a routine load: a continuous job that reads a Kafka
+topic into an existing StarRocks table. Choose the target table, source topic,
+starting offset and JSON/CSV field mapping; preview the SQL before creating it.
+
+- **Tangram Kafka:** the app creates a dedicated service account for the job and
+  grants topic access. The creator needs permission to assign the topic's roles.
+- **External Kafka:** supply brokers, topic and any required client properties.
+
+Check loaded/error row counts and consumer lag to verify progress. **Pause / Resume**
+keeps the job; **Stop** permanently removes it.
+
+## Manage compute
+
+| Action | What happens |
+|---|---|
+| Auto-stop after idleness | Compute stops; frontends stay up. A data query wakes compute again. Active routine loads prevent idle suspension. |
+| Stop | Frontends and compute stop. Queries do not restart a manually stopped cluster. |
+| Start | Brings the cluster back. |
+| Scale | Changes compute capacity; manual scaling is unavailable while autoscaling owns the replica count. |
+| Delete | Removes the cluster, its persistent volumes and SQL engine registration. |
+
+Inspect **Instances** for pod status and logs. A failed creation or degraded cluster
+shows a status message to help identify the cause.
+
+See the [operations guide](#cluster) for lifecycle states, sizing,
+autoscaling, endpoints and Kafka ingestion requirements.
 
 ## Cluster
 

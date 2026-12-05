@@ -1,4 +1,4 @@
-## Apache Iceberg tables in your workspace
+# Iceberg
 
 Apache Iceberg™ is an open table format for large analytic tables: SQL tables with ACID commits, schema evolution,
 time travel and hidden partitioning, shared safely by many engines at once. Learn more at <https://iceberg.apache.org>.
@@ -6,13 +6,27 @@ time travel and hidden partitioning, shared safely by many engines at once. Lear
 This app gives every workspace its own Iceberg catalog (the standard Iceberg REST catalog, backed by PostgreSQL™),
 with tables stored in your workspace's storage buckets and governed by Tangram's access control.
 
-## Getting started
+## Create and query your first table
 
-1. **Create a database.** Open the app and choose **New database**. A database (Iceberg namespace) keeps its data in a
-   storage bucket of the workspace; create one first under *Storage* if needed.
-2. **Create tables** from the app, or with SQL from any engine below, e.g.
-   `CREATE TABLE iceberg.sales.orders (id BIGINT, amount DECIMAL(12,2), ts TIMESTAMP)`.
-3. **Query them** from SQL notebooks, dashboards, agents and flows — `iceberg` is the workspace's Iceberg catalog name.
+1. Install Iceberg from App Hub and open **Create database**. Enter `sales` and select
+   or create a storage bucket. A database groups tables; the bucket stores their files.
+2. Create or select a SQL engine that supports Iceberg writes, such as Sail or Spark.
+3. Ask a workspace admin to grant the engine's service account access to the database
+   and tables. You also need permission to create and query those tables. See **Access** below.
+4. Select that engine in a Tangram SQL notebook and run:
+
+   ```sql
+   CREATE TABLE iceberg.sales.orders (id BIGINT, amount DECIMAL(12,2));
+   INSERT INTO iceberg.sales.orders VALUES (1, 42.50);
+   SELECT * FROM iceberg.sales.orders;
+   ```
+
+   The query should return one order with an amount of `42.50`.
+5. Open the table in the Iceberg app to inspect its schema and snapshot history.
+
+This example assumes a new `sales` database and `orders` table. Use different names
+if they already exist. The same table can be queried from notebooks, dashboards,
+agents and flows using an engine with access to it.
 
 ## Engines
 
@@ -22,6 +36,7 @@ The same tables are available to every SQL engine of the workspace, with no copi
 |---|---|---|---|
 | Sail | ✓ | ✓ | ✓ |
 | Spark | ✓ | ✓ | ✓ |
+| Trino | ✓ | ✓ | |
 | StarRocks | ✓ | ✓ | ✓ |
 | DuckDB / Duckling | ✓ | ✓ | |
 | ClickHouse | ✓ | | |
@@ -92,10 +107,19 @@ Access is granted per catalog, database, table or view with preset roles:
 
 Reading a table needs *reader*; writing needs *writer*; renaming needs *maintainer*, *schema_admin* or *owner*.
 Every data commit goes through the table update (the **Update metadata** permission), so *writer* includes it: a writer
-may also evolve the schema and run `ALTER TABLE … EXECUTE` maintenance. Engines read and write as their own service account,
-which needs the owner roles on the databases they work on; workspace blueprints grant them.
+may also evolve the schema and run `ALTER TABLE … EXECUTE` maintenance. Engines read and write as their own service account. Grant the account table `reader` to
+read, `writer` to change existing data, or `owner` to create and manage tables in the intended
+scope. Database `viewer` allows discovery; database `owner` allows database management.
+View reads use the View `viewer` role. Workspace blueprints may already supply engine grants;
+check them if a query is denied.
 
-### Trademarks
+## If a query is denied
+
+Check both the person submitting the query and the engine's service account. Database
+visibility alone does not grant table data access. If maintenance fails, open its recent
+run and check the selected engine's status and permissions.
+
+## Trademarks
 
 Apache Iceberg™ is a registered trademark or trademark of the Apache Software Foundation in the United States and/or
 other countries. PostgreSQL™ is a registered trademark of the PostgreSQL Community Association of Canada.

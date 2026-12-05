@@ -1,48 +1,66 @@
-<div id="top" align="center">
+# Evidence reports on Tangram
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="./sites/docs/static/img/wordmark-dark.svg">
-  <img alt="Evidence Logo" src="https://raw.githubusercontent.com/evidence-dev/media-kit/refs/heads/main/svg/wordmark-black.svg">
-</picture>
+Build and host reports from SQL and Markdown in your Tangram workspace. You keep an
+Evidence project in Git; Tangram loads a specific commit, installs its dependencies,
+queries its data sources and publishes the built report.
 
-Business Intelligence as Code: Generate reports using SQL and markdown
+## Before you start
 
-# How It Works
+Prepare an Evidence project at the root of a Git repository. It needs the usual
+`package.json`, report pages and `sources/` directory, with scripts for
+`npm run sources` and `npm run build`.
 
-Evidence is an open-source, code-based alternative to drag-and-drop business intelligence tools.
+Have these details ready:
 
-![how-it-works](https://raw.githubusercontent.com/evidence-dev/evidence/34c4e60c1b1ad05af3df0a9327fa2816ccf22ef7/sites/docs/static/img/how-it-works.png)
+- Repository URL, branch and commit hash to publish.
+- Git username and password or access token if the repository is private.
+- Data-source connection settings for the SQL engine and catalogs the report uses.
+  The builder supplies Tangram credentials; the app's service account needs access
+  to the engine and datasets queried during the build.
 
-Evidence generates a website from markdown files:
+## Publish your first report
 
-- **SQL statements** inside markdown files run queries against your data sources
-- **Charts and components** are rendered using these query results
-- **Templated pages** generate many pages from a single markdown template
-- **Loops** and **If / Else** statements allow control of what is displayed to users
+1. Install Evidence from App Hub and open it in your workspace.
+2. Open the **Load Evidence report** form. Enter a report name, the repository URL,
+   branch and commit hash. Add Git credentials if needed.
+3. Choose **Create**. The app loads the Git revision before creating the report,
+   then starts its build automatically. If Git loading fails, the Create request
+   shows an error and no report is created; correct the Git details and try again.
+4. Open the report and follow its status:
 
-# Install
+   | Status | Meaning |
+   |---|---|
+   | Loading | The loaded project is being prepared for its build. |
+   | Building | Dependencies, source queries and report pages are being built. |
+   | Build Failed | A build step failed. Open the build logs. |
 
-1. Download the [Evidence VSCode Extension](https://marketplace.visualstudio.com/items?itemName=Evidence.evidence-vscode)
-2. Open the Command Palette (F1) and enter `Evidence: New Evidence Project`
-3. Click the Start Evidence button in the bottom status bar
+5. When deployment succeeds, the status tag disappears and the report is ready to
+   view. Check that its charts and tables contain the expected data.
 
-See docs for [other install options](https://docs.evidence.dev/getting-started/install-evidence) (CLI, Docker, etc)
+Reports show data collected during the build. Rebuild to refresh that data.
 
-# Publish
+## Update a report
 
-- [Evidence Cloud](https://evidence.dev/cloud) is the easiest way to securely host your app. It's free to get started.
-- [Self-hosted](https://docs.evidence.dev/deployment/overview/#self-host) options include Netlify, Vercel, your own infra, and other static site hosting platforms.
+Push your changes to Git, then update the report's source branch and commit hash in
+Tangram. Updating loads that revision and starts a new build. A rebuild on its own
+uses the stored project sources; use the source-update flow to publish a new commit.
 
-# Join the Evidence Community
+## Fix a Git loading error
 
-Join our [Slack channel](https://slack.evidence.dev) to get involved in the community's discussion, share what you're working on, or ask for help.
+Git loading happens during the Create or Update request, before the build starts.
+If that request fails, check the repository URL, branch, commit hash and Git
+credentials in the form, then retry. Git checkout errors do not appear in the
+build logs. A failed checkout during Update does not publish the requested revision.
 
-Follow us on [Twitter](https://twitter.com/evidence_dev) to receive the latest updates on Evidence.
+## Fix a failed build
 
-# Contributing
+Open the report's build logs to identify the failing step:
 
-If you are interested in contributing, please join us on our [slack channel](https://slack.evidence.dev), open an [issue](https://github.com/evidence-dev/evidence/issues/new), or contribute a pull request.
+| Step | What to check |
+|---|---|
+| `npm install` | Project dependencies and package availability. |
+| `npm run sources` | Data-source configuration, engine availability and the app account's data access. |
+| `npm run build` | Markdown, SQL result references and Evidence component syntax. |
 
-# License
-
-Evidence is licensed under the MIT license. See the [LICENSE](LICENSE.md) file for licensing information.
+After correcting the cause, update the source revision or rebuild the report as
+appropriate. For Evidence project syntax, see the [Evidence documentation](https://docs.evidence.dev/).

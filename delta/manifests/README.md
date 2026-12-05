@@ -1,40 +1,51 @@
-## Delta Lake catalog
+# Delta Lake
 
-Delta Lake is an open table format with ACID transactions, time travel and schema evolution on
-object storage. This app runs a Delta Lake catalog for the workspace. It speaks the Unity Catalog
-REST API (`/api/2.1/unity-catalog`), so Sail, Spark and DuckDB can read and write the same tables.
-StarRocks reads them (read-only) and Trino reads, writes and creates tables (INSERT, UPDATE, DELETE, MERGE, ALTER, CREATE TABLE [AS]) through
-their apps' Delta engine catalogs; grant the cluster's service account the Database `viewer` role and the Table
-`reader` role (or `writer`, for Trino writes) on the databases it may use.
+Create Delta Lake tables in your Tangram workspace and use the same data from multiple
+SQL engines. Delta Lake keeps a transaction log alongside the data files, supporting
+consistent reads, table history and schema changes.
 
-- One catalog per workspace, named `delta`. Databases (schemas) and tables live in Tangram storage
-  folders; access follows the Database and Table roles.
-- Engines never get bucket keys: each table read or write gets short-lived credentials scoped to
-  that table's folder and to what the caller may do (read-only or read-write).
-- Commits go straight to the Delta log in storage, so any Delta reader can also read a table by path.
+The app provides one catalog named `delta`. Databases group tables, and their files
+live in Tangram storage folders.
 
-## Versions
+## Create and query your first table
 
-| Component | Version |
+1. Install Delta Lake from App Hub. Open **Create database**, enter `sales` and select
+   or create a storage bucket.
+2. Create or select a Sail or Spark SQL engine.
+3. Grant the engine's service account access to the database and tables. For this
+   example it needs database `viewer` and table `owner` scoped to the new tables.
+   Your own account also needs permission to create and query them.
+4. Select the engine in a Tangram SQL notebook and run:
+
+   ```sql
+   CREATE TABLE delta.sales.orders (id BIGINT, amount DOUBLE) USING delta;
+   INSERT INTO delta.sales.orders VALUES (1, 42.50);
+   SELECT * FROM delta.sales.orders;
+   ```
+
+   The result should contain the row you inserted.
+5. Open the table in the Delta app to see its schema, history and maintenance options.
+
+Use new database/table names if `sales.orders` already exists. Names use lower-case
+letters, digits and underscores and must not start with a digit.
+
+## Choose an engine
+
+| Engine | What you can do with Delta tables |
 |---|---|
-| Catalog server (Delta log reads and commits) | Delta Kernel 4.3.1 (Java) |
-| Catalog API | Unity Catalog REST API 2.1 (subset) |
-| Sail | Sail 0.7.2 (Tangram build): read, write, DDL |
-| Spark | Delta Lake 4.3.1 (`delta-spark`): read, write, DDL |
-| DuckDB / Duckling | DuckDB 2.0.0 with its `delta` extension: read, INSERT |
-| StarRocks | StarRocks 4.1.6 (Tangram build): read-only |
-| Trino | Trino 484 with Tangram's `tangram_delta` connector: read, INSERT/UPDATE/DELETE/MERGE, ALTER, CREATE TABLE [AS] |
+| Sail / Spark | Read, write, create/alter tables and run maintenance. |
+| Trino | Read, insert, update, delete, merge, create and alter tables. |
+| DuckDB / Duckling | Read and insert rows. |
+| StarRocks | Read tables. |
 
-## Create a database
+## Access
 
-Create a storage bucket in the workspace first, then a database from a SQL engine, e.g. on Sail:
+Grant the engine's service account database `viewer` and table `reader` for reads.
+Use table `writer` for writes, or `owner` to create or manage tables. Tangram also
+checks the submitting user's data permissions when SQL goes through the proxy.
 
-```sql
-CREATE DATABASE delta.sales;
-CREATE TABLE delta.sales.orders (id BIGINT, amount DOUBLE) USING delta;
-```
-
-Names must be lower-case letters, digits and underscores.
+Engines receive short-lived storage credentials scoped to the table and the access
+allowed; they do not receive workspace-wide bucket keys.
 
 ## Table maintenance
 
@@ -72,7 +83,31 @@ REORG TABLE delta.sales.orders APPLY (PURGE);
 
 StarRocks, Trino and DuckDB don't run Delta maintenance.
 
-### Trademarks
+## Versions
+
+| Component | Version |
+|---|---|
+| Catalog server (Delta log reads and commits) | Delta Kernel 4.3.1 (Java) |
+| Catalog API | Unity Catalog REST API 2.1 (subset) |
+| Sail | Sail 0.7.2 (Tangram build): read, write, DDL |
+| Spark | Delta Lake 4.3.1 (`delta-spark`): read, write, DDL |
+| DuckDB / Duckling | DuckDB 2.0.0 with its `delta` extension: read, INSERT |
+| StarRocks | StarRocks 4.1.6 (Tangram build): read-only |
+| Trino | Trino 484 with Tangram's `tangram_delta` connector: read, INSERT/UPDATE/DELETE/MERGE, ALTER, CREATE TABLE [AS] |
+
+## API compatibility
+
+The catalog implements a subset of Unity Catalog REST API 2.1 at
+`/api/2.1/unity-catalog`. Commits go directly to the Delta log in storage; engines
+can share the same tables without copying data.
+
+## If a query fails
+
+Check that the engine is running and that both your account and its service account
+have the required permissions. For writes or maintenance, check the engine support
+table above before changing SQL.
+
+## Trademarks
 
 - Delta Lake is a trademark of LF Projects, LLC. Unity Catalog is a trademark of LF Projects, LLC.
 - PostgreSQL™ is a registered trademark of the PostgreSQL Community Association of Canada.

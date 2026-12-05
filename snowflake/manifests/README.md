@@ -1,4 +1,73 @@
-# tangram-snowflake-connector
+# Snowflake connector
+
+Connect a Snowflake account to Tangram to discover its databases, schemas, tables,
+views and warehouses. Query the data through Tangram SQL and use an imported
+warehouse as a SQL engine.
+
+## Before you start
+
+You need a Snowflake account identifier and a dedicated integration user with a
+Programmatic Access Token (PAT). The current install configuration expects an
+admin account; its role must also have `CREATE EXTERNAL VOLUME`.
+
+An account administrator may need to prepare role grants, network policies and
+PAT authentication policies. Follow the [authentication setup guide](#authentication-setup-overview)
+for those steps before installing.
+
+## Connect the account
+
+Install the Snowflake connector from App Hub into your workspace and enter:
+
+| Field | What to enter |
+|---|---|
+| `accountIdentifier` | Snowflake account identifier, such as `myorg-myaccount`. |
+| `user` (secret) | The integration user's username. |
+| `password` (secret) | That user's **PAT**, supplied in the password field. |
+| `defaultRole` | Optional role to use for the connection. |
+| `defaultWarehouse` | Optional default warehouse. |
+| `defaultDatabase` / `defaultSchema` | Optional database and schema defaults. |
+| `enableMaterializedViews` | `true` to import/manage materialized views; defaults to `false`. |
+
+After import completes, check that the expected databases and warehouses appear in
+the workspace. All upstream access uses the configured Snowflake account; Tangram
+permissions determine which workspace users may use the imported resources.
+
+## Query a table
+
+1. In Tangram SQL, choose **Register catalog** and select the imported Snowflake
+   database. Give the catalog a name, for example `snowflake_sales`.
+2. Select the imported Snowflake warehouse as the SQL engine.
+3. Run a query against an existing schema and table:
+
+   ```sql
+   SELECT * FROM snowflake_sales.public.orders LIMIT 10;
+   ```
+
+Replace the catalog, schema and table names with your own. You should get up to ten
+rows from the Snowflake table.
+
+## Connect a PostgreSQL client
+
+Under **Workspace → Compute → SQL Engines**, open **Connect** for the imported
+Snowflake warehouse. Copy the PostgreSQL or JDBC connection details from the drawer;
+they include the gateway host, port, engine database name, username and SSL mode.
+
+Use a **Tangram personal access token as the password**. You can create one in the
+Connect drawer. This is separate from the Snowflake PAT supplied when installing
+the connector. The client speaks PostgreSQL to Tangram; the selected engine
+executes Snowflake SQL.
+
+## If the connection fails
+
+- **PostgreSQL/JDBC client login:** check your Tangram personal access token and
+  its expiry, use the username shown in **Connect**, and check your permission to
+  use the engine.
+- **Connector authentication to Snowflake:** check the integration user's Snowflake
+  PAT, username, selected role and token expiry in the install configuration.
+- **Network or policy rejection:** have a Snowflake admin check the integration user's
+  network and authentication policies.
+- **Missing databases or warehouses:** check the configured user's Snowflake privileges.
+- **Tangram permission denied:** check the workspace user's engine and dataset access.
 
 ## Authentication Setup Overview
 
@@ -20,7 +89,7 @@ It is recommended to use a dedicated **service user** for integrations like Tang
 You can create a new user in Snowflake with:
 
 ```sql
-CREATE USER tangram_service_user PASSWORD = 'yourStrongPassword123!';
+CREATE USER tangram_service_user PASSWORD = '<service-user-password>';
 ```
 
 ---
@@ -96,38 +165,3 @@ Make sure all [PAT prerequisites](https://docs.snowflake.com/en/user-guide/progr
 When configuring the Snowflake connector in Tangram, supply the **PAT in the password field** (not your Snowflake login password).
 
 ---
-
-## Using Snowflake with Tangram SQL
-
-### Federating a Snowflake Database
-
-To query Snowflake tables from Tangram SQL, first federate your Snowflake database by creating a catalog:
-* In the Tangram SQL UI, go to Create Catalog.
-* Select the Snowflake database you want to connect.
-
-In Tangram SQL, each catalog corresponds to a Snowflake database. You can switch databases with `USE CATALOG`, for example:
-```sql
-USE CATALOG my_snowflake_catalog;
-```
-
----
-
-### Connecting to a Snowflake Warehouse
-
-To connect to a Snowflake warehouse through a PostgreSQL client:
-
-1. In the Tangram OS UI, navigate to:
-    `Workspace > Compute > SQL Engines`.
-2. Copy the SQL Engine ID of your Snowflake warehouse.
-3. Connect with a PostgreSQL client using:
-```
-jdbc:postgresql://<your-tangram-sql-service-url>/<snowflake-warehouse-sql-engine-id>
-```
-
----
-
-## References
-
-- [Creating Custom Roles — Snowflake Documentation](https://docs.snowflake.com/en/user-guide/security-access-control-configure#creating-custom-roles)
-- [Network Policies — Snowflake Documentation](https://docs.snowflake.com/en/user-guide/network-policies)
-- [Programmatic Access Tokens — Snowflake Documentation](https://docs.snowflake.com/en/user-guide/programmatic-access-tokens)

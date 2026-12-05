@@ -1,70 +1,82 @@
 # Duckling
-**Duckling** enables the deployment of **DuckDB** instances within **Tangram OS**, with native support for Duck Lake and **Apache Iceberg™** as the underlying table formats.
+
+Run DuckDB SQL in your Tangram workspace. A Duckling **instance** provides compute;
+your tables can live in Iceberg, Delta Lake or a DuckLake catalog.
+
+| You want to… | Use |
+|---|---|
+| Query or write the workspace's Iceberg tables | The Iceberg catalog. |
+| Query or insert into Delta tables | The Delta catalog. |
+| Create a DuckLake managed by this app | A DuckLake catalog and a storage bucket. |
+
+## Create an instance
+
+1. Install Duckling from App Hub and open the app.
+2. Choose **Create instance**, enter a name and select CPU and memory. Memory must
+   be at least **1 GB**. Optionally enable auto-stop when idle.
+3. Wait until the instance is ready, then choose it as the engine in Tangram SQL.
+4. Run a connection check:
+
+   ```sql
+   SELECT 1 AS connected;
+   ```
+
+You should get one row containing `1`. An instance supplies compute; creating one
+does not create an Iceberg, Delta or DuckLake database.
+
+## Use Iceberg or Delta tables
+
+Install the corresponding catalog app first. Each Duckling instance reads tables
+as its own service account, after Tangram checks your own data permissions. Ask a
+workspace admin to grant the instance's service account access to the databases
+and tables it needs. A permission error identifies the account and missing grant.
+
+With an existing table, select the Duckling engine and run:
+
+```sql
+SELECT * FROM iceberg.sales.orders LIMIT 10;
+-- Or, for a Delta table:
+SELECT * FROM delta.sales.orders LIMIT 10;
+```
+
+Replace `sales.orders` with a table you can access. Duckling supports reading and
+writing Iceberg tables; Delta support includes reads and `INSERT`.
+
+## Create a DuckLake
+
+1. Open **DuckLakes → Create DuckLake** in the app.
+2. Enter a name and select or create a storage bucket.
+3. In Tangram SQL, create a catalog connected to that DuckLake.
+4. Select your Duckling instance as the engine and use the catalog name in SQL.
+
+For a catalog named `ducklake`:
+
+```sql
+CREATE SCHEMA ducklake.hr;
+CREATE TABLE ducklake.hr.people (name VARCHAR, age INTEGER);
+INSERT INTO ducklake.hr.people VALUES ('Alex', 35);
+CREATE VIEW ducklake.hr.employees AS SELECT * FROM ducklake.hr.people;
+SELECT * FROM ducklake.hr.employees;
+```
+
+The final query returns the row you inserted.
+
+## Manage an instance
+
+Use **Start / Stop** on the instance page. Stopping ends running queries; start the
+instance again when you need it. **Instance settings** controls compute sizing and
+optional auto-stop.
 
 ## Versions
 
 | Component | Version |
 |---|---|
 | Engine | DuckDB 2.0.0 (JDBC `org.duckdb:duckdb_jdbc` 2.0.0.0) |
-| Extensions | `iceberg`, `delta`, `ducklake`, `httpfs`, `aws`, `azure`, `postgres`, `avro` (DuckDB 2.0.0 builds, pre-installed) |
+| Pre-installed extensions | `iceberg`, `delta`, `ducklake`, `httpfs`, `aws`, `azure`, `postgres`, `avro` |
 | Delta Lake | DuckDB `delta` extension, against the Delta app's catalog (Delta Kernel 4.3.1) |
-
-Each instance needs at least 1 GB of memory.
-
-## Apache Iceberg™
-It supports both **reading from** and **writing to** Iceberg tables.
-
-```sql
-create database iceberg.db;
-
-use database iceberg.db;
-
-create table heros(name string);
-
-insert into heros values('james bond');
-
-from heros;
-```
-
-### Granting Iceberg and Delta access to Duckling
-Each Duckling instance reads tables as its own service account (shown on the instance as `serviceAccount`), after Tangram has checked that you may read them. Give that service account a role on the Iceberg or Delta databases it should read (for example the database `owner` or a reader role); until then a query names the account and what to grant.
-
-## Delta Lake
-Duckling reads Delta tables from the workspace's Delta catalog and can `INSERT` into them:
-
-```sql
-select * from delta.sales.orders;
-```
-
-## Duck Lake
-
-First you need to create a duck lake in duckling app, then create a catalog in Tangram SQL to connect to the duck lake.
-
-Please follow this duckling [quick start guide](https://docs.tangram-os.ai/tutorial-duckling-app/quick-start) for how to create duckling instance and a duck lake for testing. 
-
-Assuming we have a catalog named `ducklake` mapping to the created duck lake. We can test the duck lake using the following example:
-```sql
--- create duck lake schema
-create schema ducklake.hr;
-
-use schema ducklake.hr;
-
--- create duck lake table
-create table people(name string, age int);
-
-insert into people values('james bond', 52);
--- create duck lake view
-create view employee as select * from people
--- query duck lake view
-from employee;
-```
 
 ## Trademarks
 
-- Delta Lake is a trademark of LF Projects, LLC.
-- Apache Iceberg™ is registered trademarks or trademarks of the Apache Software Foundation in the United States and/or other countries.
-
--  PostgreSQL™ are all registered trademarks of the PostgreSQL Community Association of Canada.
-
-
-
+Delta Lake is a trademark of LF Projects, LLC. Apache Iceberg is a trademark of the
+Apache Software Foundation. PostgreSQL is a trademark of the PostgreSQL Community
+Association of Canada.

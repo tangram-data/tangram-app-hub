@@ -1,44 +1,105 @@
-# Sail — User Guide
+# Sail
 
-The Sail app runs a [Sail](https://lakesail.com) (LakeSail) engine in your workspace: a Spark-compatible
-compute engine written in Rust. It supports both **Apache Iceberg** and **Delta Lake**: it reads and
-writes the tables of Tangram SQL catalogs in either format. The app
-deploys one Flight SQL driver that starts workers on demand and removes them when idle, and
-registers the cluster as a SQL engine so it is queryable through the Tangram SQL proxy with any
-PostgreSQL client, from SQL notebooks, dashboards and flows.
+Run SQL queries and Python data jobs over your workspace's Iceberg and Delta Lake
+tables. Sail is a Spark-compatible engine written in Rust. Tangram creates the
+compute, connects it to your catalogs and makes it available in SQL notebooks,
+dashboards and flows.
 
-A workspace can run **several clusters**, each with its own name and sizing, all deployed into the
-app and each registered as its own SQL engine. An idle cluster costs only its driver.
+| You want to… | Use |
+|---|---|
+| Run interactive SQL | A cluster, selected as a SQL engine. |
+| Run a Python script | An application with an uploaded entry file. |
+| Process Kafka events continuously | A streaming application. |
 
-## What's new
+Clusters and applications have separate compute and service accounts. You can run
+an application without first creating an interactive cluster.
 
-**0.1.13** (engine `sail:0.7.2-streaming.7`, amd64 and arm64)
+## Run your first SQL query
 
-- **Exactly-once Kafka sink** — `option("deliveryGuarantee", "exactly-once")` writes each output
-  row once, as seen by `read_committed` consumers, across failures and restarts (see *Writing
-  Kafka*).
+1. Install Sail from App Hub and open **Clusters → New cluster**.
+2. Enter a name and choose driver and worker sizing. The driver plans queries;
+   workers execute distributed tasks. With zero workers, work runs in the driver.
+3. Wait for **Active**, then select the cluster as the engine in a Tangram SQL notebook.
+4. Run a connection check:
 
-**0.1.12** (engine `sail:0.7.2-streaming.6`)
+   ```sql
+   SELECT 1 AS connected;
+   ```
 
-- **`foreach` sink** — `writeStream.foreach(writer)` in micro-batch and real-time queries (see
-  *Custom sinks: `foreach`*).
-- **Real-time autoscaling** — the dataflow engine changes a query's parallelism with its load,
-  without replaying or cancelling work (see *Autoscaling real-time queries*).
-- **Real-time restart backoff** — the delays between restarts of a failed real-time query are
-  settings (see *Restart backoff*).
-- **Faster recovery from a lost worker** — a real-time query notices a deleted worker within
-  seconds and restarts on a new one, instead of waiting two minutes.
-- **Large jobs on small clusters** — a job that needs more task slots than the cluster has (such as
-  Delta Lake `OPTIMIZE` over a whole table) runs in waves instead of failing.
-- **More resilient batch jobs** — a failed Delta Lake write task is retried instead of failing
-  the job; shuffle output lost with a worker is recomputed.
-- **Time functions in Delta Lake `OPTIMIZE`** — `current_date()`, `now()` and
-  `current_timestamp()` work in its `WHERE` clause (see *Delta Lake maintenance*).
-- **Kafka reads ask only for their topics** — a query subscribed to named topics no longer asks the
-  brokers about every topic, so it no longer causes access checks or audit entries for topics it
-  doesn't read.
+   You should get one row containing `1`.
+5. To query data, install the Iceberg or Delta app and prepare a table. Grant both
+   yourself and the cluster's service account access, then run:
 
----
+   ```sql
+   SELECT * FROM iceberg.sales.orders LIMIT 10;
+   -- For a Delta table, use delta.sales.orders instead.
+   ```
+
+Replace `sales.orders` with a table you can access. Each cluster is a separate SQL
+engine; several can run in one workspace.
+
+## Give compute access to data
+
+The cluster page shows its service account. Applications have their own accounts.
+A workspace admin must grant the relevant account data access as well as granting
+access to the person submitting the query.
+
+- **Iceberg:** table `reader` to read; table `writer` to change existing data. Creating tables needs table `owner` on the intended scope.
+- **Delta:** database `viewer` plus table `reader` to read, or table `writer` to
+  change existing data. Creating tables, changing table metadata and running
+  maintenance need table `owner` on the intended scope.
+- **Kafka:** cluster `client` and topic `reader` for streaming input; topic `writer`
+  for output.
+
+Scope grants to the resources the job needs. A missing-permission error identifies
+the account and grant to check.
+
+## Run your first Python job
+
+1. Open **Applications → New application**. Choose a name, set **Main file** to
+   `main.py`, leave **Streaming job** off and choose driver sizing and a max duration.
+2. Save this script as `main.py`. The app supplies the `spark` session:
+
+   ```python
+   spark.sql("SELECT 1 AS connected").show()
+   ```
+
+3. On the application's **Files** tab, upload it as a `PyFile` with version `1.0.0`.
+4. Choose **Run**, open the run and check its logs for the result. A completed test
+   should reach **Succeeded**.
+5. Before adding table reads or writes, grant the **application's** service account
+   the required data access. Cluster grants do not apply to applications.
+
+Upload changed files as higher versions. Normal runs use the latest version of
+each file; an active AI SRE deployment generation pins its own versions and settings.
+
+## Monitor and manage
+
+- Open a run's **Logs** or **Sail UI** to inspect jobs and streaming progress.
+- Set optional cluster auto-stop to release idle compute. **Stop** ends cluster
+  compute; **Start** brings it back. Cluster sizing changes restart the driver.
+- Configure alerts, retries and run-history retention in application run settings.
+  Enable retries only for jobs that are safe to run again after a partial write.
+
+## Reference
+
+- [Clusters: sizing, lifecycle, access and auto-stop](#cluster)
+- [Applications: files, tokens, runs, notifications and retries](#applications-pyspark-jobs)
+- [Streaming: Kafka examples, real-time mode, sinks and checkpoints](#streaming-applications)
+- [Monitoring, retention and engine settings](#sail-ui)
+- [Catalogs, maintenance and lineage](#catalogs)
+- [AI SRE deployment API](#ai-sre-deployment-api)
+- [Release notes](#whats-new)
+
+## If something fails
+
+| Symptom | What to check |
+|---|---|
+| Cluster never becomes Active | Cluster status message and instance logs. |
+| Query is denied | Your own access and the cluster service account's grants. |
+| Application cannot run | A `PyFile` matching **Main file** must be uploaded. |
+| Job fails | Run logs; Python dependencies; worker task slots and sizing. |
+| Stream starts from the beginning | Keep its query name and checkpoint location stable. See the streaming guide. |
 
 ## Cluster
 
@@ -80,8 +141,10 @@ these states:
 
 Each cluster runs as its own Tangram **service account** (shown on the cluster page). It is the
 identity Sail presents to the catalogs it reads and writes. Before the engine can use a table, a
-workspace admin grants that service account the catalog app's `reader` and/or `writer` roles
-(Iceberg, Delta Lake) on the databases it may touch — in this workspace or in another one. Users never act as this identity directly:
+workspace admin grants that service account the roles listed in
+[Give compute access to data](#give-compute-access-to-data), scoped to the tables
+it may touch (or to all tables of an allowed database), in this workspace or another one.
+Users never act as this identity directly:
 every statement goes through the SQL proxy, which checks the user's own dataset privileges before
 forwarding it.
 
@@ -95,7 +158,7 @@ service account its runs use to reach the catalogs.
 
 - **Name** — lowercase letters, digits and dashes.
 - **Main file** — the file name of the Python file that starts the job, e.g. `main.py`.
-- **Streaming job** — off: a batch job that runs to completion; on: runs until stopped (see *Streaming applications*).
+- **Streaming job** — off: a batch job that runs to completion; on: runs until stopped (see [Streaming applications](#streaming-applications)).
 - **Arguments and environment** — passed to every run as `sys.argv` and env (a run can override both).
   Credentials go in the app's **Secrets** (write-only): an env entry `{"secretRef": "<key>"}` reaches the
   driver from a per-run Kubernetes Secret, never in the run's files or any response; plain values that look
@@ -114,8 +177,8 @@ service account its runs use to reach the catalogs.
 
 Upload the application's files as versioned **libs**: `PyFile` (Python sources, placed in the run's
 working directory so they import each other), `Wheel` (installed with pip before the job starts) or
-`File` (copied as-is). Versions are `MAJOR.MINOR.PATCH` and only increase; a run always takes the
-**latest version of each lib**. Record the git repository, branch and commit with an upload to keep
+`File` (copied as-is). Versions are `MAJOR.MINOR.PATCH` and only increase; a run normally takes the
+**latest version of each lib** (an active [deployment generation](#ai-sre-deployment-api) pins its own versions). Record the git repository, branch and commit with an upload to keep
 provenance. A version referenced by an active run cannot be deleted until the run ends. Source and
 text files (Python, Scala, Java, SQL, config) can be previewed in the app.
 
@@ -127,7 +190,8 @@ run or update the application can read or write its files through the platform t
 - **Run** — starts the job; optional per-run arguments, environment
   and worker sizing. The job's `spark` session is ready when the main file starts; the workspace's
   catalogs are reachable by name, `<catalog>.<database>.<table>`, with the application's service
-  account (grant it the catalog app's `reader`/`writer` roles first). Each run has its own page.
+  account (grant it the [required data roles](#give-compute-access-to-data) first).
+  Each run has its own page.
 - **Service-account token** — the catalogs authenticate with the run's token, a file in
   `/var/run/sail/run/` (default `service-account-token`; its path is in
   `TANGRAM_SERVICE_ACCOUNT_TOKEN_FILE`). It is short-lived (24 hours by default) and renewed in the
@@ -163,41 +227,6 @@ Set under **⋯ → Run settings → Notifications and restarts**:
   dropped and the count starts again. Errors a retry would
   repeat (bad SQL, missing modules, too few task slots) are not retried. Turn it on only when the job
   is safe to rerun after a partial write, and mind that a Flow that starts the job may retry too.
-### AI SRE deploys (`ai-sre-deploy/v1`)
-
-The app implements the `ai-sre-deploy/v1` capability for **batch** applications, so AI SRE can deploy a
-fix to a Python file, prove it and roll it back. (The app manifest has no capability field yet; this section
-and the OpenAPI descriptions declare it.) Operation ids, under `/api/v1/applications/{app}/deploy/`:
-
-| Operation id | Request | Action |
-|---|---|---|
-| `deployCurrent` | `GET current` | `Get` |
-| `deployRunFacts` | `GET runs/{runId}/facts` | `Get` |
-| `deployLastGood` | `GET last-good?before=<instant>` | `Get` |
-| `deployRuns` | `GET runs?epoch=<n>&cursor=&limit=` | `Get` |
-| `deployConfigRefCurrent` | `GET config-refs/current` | `Get` |
-| `deployDownload` | `GET libs/{lib}/versions/{version}/content` (bytes, at most 20 MiB, `X-Content-SHA256`) | `ReadLib` |
-| `deployStage` | `POST stage` | `UpdateLib` |
-| `deployActivate` | `POST activate` | `UpdateLib` |
-| `deployRun` | `POST run` | `Run` |
-
-- A **generation** pairs a complete set of lib versions with an immutable configuration snapshot
-  (`configRef`, `configDigest`: entry file, arguments, env with secret references, secret files, sizing, max
-  duration, run retention). Every
-  activation increases the application's **epoch**.
-- While no generation is active, runs behave as always (latest lib versions, the current settings). While
-  one is active, every new run, manual or not, uses exactly its lib versions and configuration; later
-  uploads and settings edits take effect only through a new generation.
-- Every run records the generation and epoch it was submitted under, its configuration reference and the
-  SHA-256 of each file (recorded at upload; files uploaded before this have none and cannot be patched:
-  upload them again as a new version).
-- Responses never carry secret values: references stay `{"secretRef": key}`; credential-looking plain values and
-  arguments are `"<hidden>"`.
-- Stage, activate and run take an `idempotencyKey`: the same key returns the same result.
-- Lib versions of a staged or retained generation cannot be deleted, and an application with generations
-  cannot be deleted.
-- Streaming applications are not supported yet: stage, activate and run refuse them, and an application
-  with an active generation cannot be turned into a streaming one.
 
 ## Streaming applications
 
@@ -205,8 +234,7 @@ Turn on **Streaming job** for a job that runs until stopped (Structured Streamin
 application runs one at a time (a second run is refused while one is pending or running, since runs
 share their queries' checkpoints) and gets:
 
-- **Alerts** — failed and stalled runs open a critical incident by default (see *Notifications and
-  retries*).
+- **Alerts** — failed and stalled runs open a critical incident by default (see [Notifications and retries](#notifications-and-retries)).
 - **Stall detection** — a running run whose driver writes no logs for *Stalled after* minutes
   (default 10; 0 = off) is marked stalled.
 - **Restart on failure** — a failed run is resubmitted after 1, 2, 4 … minutes, at most *Max
@@ -253,8 +281,12 @@ while not query.awaitTermination(60):   # wait in short steps
     pass
 ```
 
-Table sinks (Delta Lake, Iceberg) need micro-batch mode. Grant the service account the target
-catalog's owner/writer roles on the schema.
+Table sinks (Delta Lake, Iceberg) need micro-batch mode. This example creates the
+target database and table, so grant the application's service account database
+`owner` and table `owner` on the intended scope. If using an existing Delta database,
+omit the example's `CREATE DATABASE` statement; database `viewer` and table `owner`
+suffice to create its table. A sink that only
+appends to an existing table needs table `writer` (and database `viewer` for Delta).
 
 ### Real-time mode
 
@@ -262,7 +294,7 @@ Real-time mode (`trigger(realTime=…)`) processes records as they arrive within
 batches, for sub-second latency. It supports stateless queries, unions, inner and outer stream–stream joins, and
 one stateful operator per query (`count`, `sum`, `avg`, `min`, `max` aggregations; no session windows
 or `DISTINCT` aggregates), in `update` output mode, and only these sinks: **kafka, foreach, console, memory, noop** — not tables and not
-`foreachBatch`. Large state can live in the **RocksDB state store** (see *State store* above).
+`foreachBatch`. Large state can live in the **RocksDB state store** (see [Define an application](#define-an-application)).
 
 ```python
 from pyspark.sql import functions as F
@@ -438,7 +470,7 @@ compatible (changing stateful operators breaks the checkpoint).
 - A run that sets any `AWS_*` env keeps its own AWS settings and gets no default checkpoint and no
   Sail UI history; give its queries an explicit, durable `checkpointLocation`.
 - Deleting and recreating the application gives it new run storage, so its queries start over.
-- Only the latest batches are kept (see *Retention*).
+- Only the latest batches are kept (see [Retention](#retention)).
 - A `memory` sink does not recover from a checkpoint in real-time (`update`) mode; give such queries
   a new `queryName` or use a durable sink.
 
@@ -450,7 +482,7 @@ it too, while their driver runs.
 
 Finished runs open their **History**: the same pages rendered from the run's event logs, with the
 application's earlier runs to compare. Long streaming runs keep only a recent window of history
-(see *Retention*).
+(see [Retention](#retention)).
 
 ## Retention
 
@@ -531,6 +563,69 @@ cluster through the Tangram SQL proxy record their lineage too.
 The Active cluster is registered as a SQL engine. Connect through the Tangram SQL proxy with any
 PostgreSQL client, or pick the engine in a SQL notebook, and run Spark SQL against Iceberg and
 Delta Lake tables.
+
+## AI SRE deployment API
+
+The app implements the `ai-sre-deploy/v1` capability for **batch** applications, so AI SRE can deploy a
+fix to a Python file, prove it and roll it back. (The app manifest has no capability field yet; this section
+and the OpenAPI descriptions declare it.) Operation ids, under `/api/v1/applications/{app}/deploy/`:
+
+| Operation id | Request | Action |
+|---|---|---|
+| `deployCurrent` | `GET current` | `Get` |
+| `deployRunFacts` | `GET runs/{runId}/facts` | `Get` |
+| `deployLastGood` | `GET last-good?before=<instant>` | `Get` |
+| `deployRuns` | `GET runs?epoch=<n>&cursor=&limit=` | `Get` |
+| `deployConfigRefCurrent` | `GET config-refs/current` | `Get` |
+| `deployDownload` | `GET libs/{lib}/versions/{version}/content` (bytes, at most 20 MiB, `X-Content-SHA256`) | `ReadLib` |
+| `deployStage` | `POST stage` | `UpdateLib` |
+| `deployActivate` | `POST activate` | `UpdateLib` |
+| `deployRun` | `POST run` | `Run` |
+
+- A **generation** pairs a complete set of lib versions with an immutable configuration snapshot
+  (`configRef`, `configDigest`: entry file, arguments, env with secret references, secret files, sizing, max
+  duration, run retention). Every
+  activation increases the application's **epoch**.
+- While no generation is active, runs behave as always (latest lib versions, the current settings). While
+  one is active, every new run, manual or not, uses exactly its lib versions and configuration; later
+  uploads and settings edits take effect only through a new generation.
+- Every run records the generation and epoch it was submitted under, its configuration reference and the
+  SHA-256 of each file (recorded at upload; files uploaded before this have none and cannot be patched:
+  upload them again as a new version).
+- Responses never carry secret values: references stay `{"secretRef": key}`; credential-looking plain values and
+  arguments are `"<hidden>"`.
+- Stage, activate and run take an `idempotencyKey`: the same key returns the same result.
+- Lib versions of a staged or retained generation cannot be deleted, and an application with generations
+  cannot be deleted.
+- Streaming applications are not supported yet: stage, activate and run refuse them, and an application
+  with an active generation cannot be turned into a streaming one.
+
+## What's new
+
+**0.1.13** (engine `sail:0.7.2-streaming.7`, amd64 and arm64)
+
+- **Exactly-once Kafka sink** — `option("deliveryGuarantee", "exactly-once")` writes each output
+  row once, as seen by `read_committed` consumers, across failures and restarts (see [Writing Kafka](#writing-kafka)).
+
+**0.1.12** (engine `sail:0.7.2-streaming.6`)
+
+- **`foreach` sink** — `writeStream.foreach(writer)` in micro-batch and real-time queries (see
+  *Custom sinks: `foreach`*).
+- **Real-time autoscaling** — the dataflow engine changes a query's parallelism with its load,
+  without replaying or cancelling work (see [Autoscaling real-time queries](#autoscaling-real-time-queries)).
+- **Real-time restart backoff** — the delays between restarts of a failed real-time query are
+  settings (see [Restart backoff](#restart-backoff)).
+- **Faster recovery from a lost worker** — a real-time query notices a deleted worker within
+  seconds and restarts on a new one, instead of waiting two minutes.
+- **Large jobs on small clusters** — a job that needs more task slots than the cluster has (such as
+  Delta Lake `OPTIMIZE` over a whole table) runs in waves instead of failing.
+- **More resilient batch jobs** — a failed Delta Lake write task is retried instead of failing
+  the job; shuffle output lost with a worker is recomputed.
+- **Time functions in Delta Lake `OPTIMIZE`** — `current_date()`, `now()` and
+  `current_timestamp()` work in its `WHERE` clause (see [Delta Lake maintenance](#delta-lake-maintenance)).
+- **Kafka reads ask only for their topics** — a query subscribed to named topics no longer asks the
+  brokers about every topic, so it no longer causes access checks or audit entries for topics it
+  doesn't read.
 
 ## Trademarks
 

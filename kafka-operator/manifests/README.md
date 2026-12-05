@@ -1,7 +1,76 @@
-# Kafka Operator
+# Kafka
 
-Provision and operate Apache Kafka clusters on Kubernetes through a namespace-confined
-[Strimzi](https://strimzi.io) Cluster Operator (KRaft mode — no ZooKeeper).
+Create Kafka topics and stream events between applications in your Tangram
+workspace. The app manages one Kafka cluster, named `kafka`, including brokers,
+topics, users and access controls.
+
+## Create a cluster and topic
+
+1. Install Kafka from App Hub and choose **Initialize cluster**.
+2. Choose controller and broker replicas, CPU, memory and disk sizes. Controllers
+   coordinate the cluster; brokers store and serve messages. Use one controller
+   for a small setup or three for high availability.
+3. Decide whether to enable Cruise Control for broker scale-down and an external
+   listener for clients outside Kubernetes. These options and disk sizes are fixed
+   at creation.
+4. Wait for **Active**, then open **Topics** and create a topic, such as `clickstream`.
+   Choose its partitions and replicas; the replica count must fit the broker count.
+5. Connect a producer and consumer using one of the access methods below. Send a
+   test event and check that the consumer receives it.
+
+## Choose how clients connect
+
+| Client | Connection method |
+|---|---|
+| Sail or Spark job in Tangram | The `kafka` catalog, using the job's service account. |
+| Kafka client with a Tangram token | Tangram-native listener, port `9095`, using SASL/OAUTHBEARER. |
+| In-cluster client with Kafka credentials | SCRAM listener, port `9092`. |
+| Client outside Kubernetes | External listener, port `9094`; enable it during cluster creation. |
+| Browser sending events | A write-only ingestion key and the public ingest URL. |
+
+A listener is an address/port through which clients connect. Use the cluster's
+connection details rather than guessing a broker address.
+
+## Read a topic from Sail or Spark
+
+1. Register a Tangram SQL data catalog for this app, for example `kafka`.
+2. Grant the reading application's service account the Kafka cluster's `client`
+   role and the topic's `reader` role.
+3. Read the topic in the application's script:
+
+   ```python
+   events = (
+       spark.readStream.option("startingOffsets", "earliest")
+       .table("kafka.kafka.clickstream")
+   )
+   ```
+
+The name is `<catalog>.<cluster>.<topic>`. This creates a streaming DataFrame;
+start a streaming sink to process it. See the Sail or Spark streaming guide for a
+complete pipeline. For JSON messages, decode the `value` column before using its
+fields. Avro decoding differs between engines; follow the engine's guide.
+
+Writing to a topic requires its `writer` role. The catalog itself is read-only;
+Kafka output uses the engine's Kafka sink.
+
+## Send browser events
+
+Create a topic ingestion key and use the app's public ingest endpoint. This key
+permits writes without granting the browser access to the rest of your workspace.
+See the [browser ingestion guide](#browser-event-ingestion-mixpanel-style) for the URL, event
+format, origin restrictions and a JavaScript example.
+
+## Manage and troubleshoot
+
+- Use topic settings to increase partitions or change supported configuration.
+- Broker scale-down needs Cruise Control enabled at creation.
+- For a denied Tangram connection, check cluster `client` and topic `reader`/`writer`
+  grants on the account used by the client.
+- For an unreachable cluster, check listener choice, network access and cluster status.
+- Rack awareness and NodePort listeners are not supported.
+
+See [operations and client configuration](#what-you-get) for lifecycle
+states, credentials and the full Tangram-token client settings.
 
 ## What you get
 
