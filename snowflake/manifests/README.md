@@ -173,8 +173,8 @@ apply. Reads only.
 
 - Shared-token mode: Tangram uses the access token (PAT) with the default role. The role needs `USAGE` on the
   database and schema and `SELECT` on the table.
-- Per-user login: Tangram tries each person's own Snowflake login. If Snowflake's catalog refuses it, the query
-  fails with a plain message; use shared-token mode for these reads.
+- Per-user login: each person reads with their own Snowflake login and its role (Snowflake's catalog accepts the
+  login as is). With `oauthRole` set, Tangram first asks the catalog for a token for that role.
 
 ## References
 
