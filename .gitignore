@@ -6,9 +6,21 @@
 
 scripts/republish-all-apps.sh
 
-iceberg/libs
-duckling/libs
-clickhouse/libs
-snowflake/libs
-databricks/libs
-delta/libs
+iceberg/libs/**
+!iceberg/libs/**/
+!iceberg/libs/**/*.wasm
+duckling/libs/**
+!duckling/libs/**/
+!duckling/libs/**/*.wasm
+clickhouse/libs/**
+!clickhouse/libs/**/
+!clickhouse/libs/**/*.wasm
+snowflake/libs/**
+!snowflake/libs/**/
+!snowflake/libs/**/*.wasm
+databricks/libs/**
+!databricks/libs/**/
+!databricks/libs/**/*.wasm
+delta/libs/**
+!delta/libs/**/
+!delta/libs/**/*.wasm
