@@ -1,0 +1,17 @@
+import "@tangram-app-manifest/integration.pkl" as integration
+
+// DuckDB (Duckling) reads Snowflake-managed Iceberg tables through Snowflake's Iceberg REST catalog (Horizon).
+duckdbQueryable = new integration.IntegrationImplementation {
+  interface = new integration.AppIntegrationInterface {
+    app     = integration.TANGRAM_SQL_APP
+    name    = "queryable/duckdb"
+    version = "v1"
+  }
+  implementationType = "com.snowflake/snowflake/IcebergTable/v1"
+  implementationSpec = new Dynamic {
+    className = "ai.tangram.os.snowflake.sql.duckdb.SnowflakeIcebergDuckDBSqlQuerySupport"
+    lib       = new Dynamic { name = "snowflake-duckdb"; version = "0.1.0" }
+  }
+}
+
+implementations: List<integration.IntegrationImplementation> = List(duckdbQueryable)

@@ -4,7 +4,25 @@ settings: List<manifest.ConfigField> = List(
   new manifest.ConfigField {
     name        = "accountIdentifier"
     required    = true
-    description = "Snowflake account identifier (e.g. myorg-myaccount) with admin permissions."
+    description = "Snowflake account identifier, e.g. myorg-myaccount."
+  },
+  new manifest.ConfigField {
+    name        = "authMode"
+    required    = false
+    description = "How people log in to Snowflake: 'token' (one shared user and access token) or 'oauth' (everyone connects their own Snowflake login)."
+    default     = "token"
+  },
+  new manifest.ConfigField {
+    name        = "oauthRole"
+    required    = false
+    description = "Per-user login: the Snowflake role every login uses. Empty = each person's default role. Admin roles such as ACCOUNTADMIN are blocked by Snowflake."
+    default     = ""
+  },
+  new manifest.ConfigField {
+    name        = "oauthRefreshTokenDays"
+    required    = false
+    description = "Per-user login: how many days a login lasts (the integration's OAUTH_REFRESH_TOKEN_VALIDITY in days, 1-90). Used to warn people before it ends."
+    default     = "90"
   },
   new manifest.ConfigField {
     name        = "defaultWarehouse"

@@ -1,0 +1,18 @@
+import "@tangram-app-manifest/integration.pkl" as integration
+
+// StarRocks reads Snowflake-managed Iceberg tables through a per-statement catalog on the SQL gateway's relay of
+// Snowflake's Iceberg REST catalog (Horizon); the catalog token stays in the gateway.
+starrocksQueryable = new integration.IntegrationImplementation {
+  interface = new integration.AppIntegrationInterface {
+    app     = integration.TANGRAM_SQL_APP
+    name    = "queryable/starrocks"
+    version = "v1"
+  }
+  implementationType = "com.snowflake/snowflake/IcebergTable/v1"
+  implementationSpec = new Dynamic {
+    className = "ai.tangram.os.snowflake.sql.starrocks.SnowflakeIcebergStarRocksSqlQuerySupport"
+    lib       = new Dynamic { name = "snowflake-starrocks"; version = "0.1.0" }
+  }
+}
+
+implementations: List<integration.IntegrationImplementation> = List(starrocksQueryable)
