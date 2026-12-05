@@ -911,8 +911,8 @@ components:
         memory:
           type: integer
           format: int32
-          minimum: 1000
-          description: Memory allocation in MB. The minimum is 1000 MB.
+          minimum: 256
+          description: Memory allocation in MB. The minimum is 256 MB.
         cpu:
           type: integer
           format: int32
@@ -1056,8 +1056,8 @@ components:
         memory:
           type: integer
           format: int32
-          minimum: 1000
-          description: Memory allocation in MB. The minimum is 1000 MB.
+          minimum: 256
+          description: Memory allocation in MB. The minimum is 256 MB.
         description:
           type: string
         status:
@@ -1136,8 +1136,8 @@ components:
         memory:
           type: integer
           format: int32
-          minimum: 1000
-          description: Memory allocation in MB. The minimum is 1000 MB.
+          minimum: 256
+          description: Memory allocation in MB. The minimum is 256 MB.
         cpu:
           type: integer
           format: int32
