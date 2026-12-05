@@ -5,7 +5,8 @@ cluster like any Tangram SQL engine: SQL workspace, notebooks, dashboards, flows
 
 ## Before you start
 
-Install the Iceberg or Delta catalog app for the tables you want to use. You need
+Install the Iceberg or Delta catalog app for the tables you want to use. To read Snowflake-managed Iceberg
+tables, install the Snowflake connector (0.1.1 or later) and see its README. You need
 permission to create a Trino cluster and to query its datasets. A workspace admin
 may need to grant the new cluster's service account data access.
 
@@ -14,7 +15,7 @@ may need to grant the new cluster's service account data access.
 1. Open the app → **New cluster** → enter a name.
 2. Choose workers: a fixed number (0 = one machine, for small data), or turn on **Autoscale workers** with a
    minimum and maximum.
-3. Choose CPU and memory. The **coordinator** plans queries; **workers** run them.
+3. Choose CPU and memory (1 to 256 GiB per machine). The **coordinator** plans queries; **workers** run them.
 
 Ready when the status shows **Active** (about a minute).
 
