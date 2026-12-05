@@ -24,9 +24,9 @@ TrinoCluster = new resources.ResourceTypeDefinition {
       new resources.Role {
         name = "maintainer"
         permissions = List(
-          "Get", "List", "Configure", "Stop", "Start", "GetEndpoints", "GetInstances", "GetInstanceLogs", "GetNodes", "GetNode", "DrainNode", "GetQuery", "ExplainQuery", "GetConnectionDetails", "EnsureCatalog", "StageDeltaTable"
+          "Get", "List", "Configure", "Stop", "Start", "RestartCoordinator", "GetEndpoints", "GetInstances", "GetInstanceLogs", "GetNodes", "GetNode", "DrainNode", "GetQuery", "ExplainQuery", "GetRecentFailures", "GetConnectionDetails", "EnsureCatalog", "StageDeltaTable"
         )
-        description = "Configure sizing, stop and start, drain workers, inspect instances, node load, running queries and logs. Cannot create or decommission the cluster."
+        description = "Configure sizing, stop and start, restart the coordinator, drain workers, inspect instances, node load, running and failed queries and logs. Cannot create or decommission the cluster."
       },
       new resources.Role {
         name = "viewer"
@@ -163,6 +163,27 @@ TrinoCluster = new resources.ResourceTypeDefinition {
         doc = "Drain one worker: running queries finish, then it is removed and replaced. Refused while another worker operation runs."
         openApiMapping = new resources.OpenApiMapping {
           operationId = "drainTrinoClusterNode"
+          resourceNameTemplate = "[{{parameters.name}}]"
+        }
+      },
+      new resources.Action {
+        name = "RestartCoordinator"
+        effect = Reversible
+        idempotent = false
+        requiresConfirmation = true
+        doc = "Replace the coordinator with a new one, e.g. when it is down or out of memory. Running queries fail; workers and catalogs reconnect on their own. Only for an Active or Degraded cluster."
+        openApiMapping = new resources.OpenApiMapping {
+          operationId = "restartTrinoClusterCoordinator"
+          resourceNameTemplate = "[{{parameters.name}}]"
+        }
+      },
+      new resources.Action {
+        name = "GetRecentFailures"
+        effect = Stateless
+        idempotent = true
+        doc = "Queries that failed in the last minutes (default 15, at most 60), newest first: cause cluster (the cluster or its storage) or query (the query itself), the error and its message."
+        openApiMapping = new resources.OpenApiMapping {
+          operationId = "getTrinoClusterRecentFailures"
           resourceNameTemplate = "[{{parameters.name}}]"
         }
       },

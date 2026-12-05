@@ -1162,6 +1162,133 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/SqlDiagnosticError'
+  /api/v1/clusters/{name}/restart-coordinator:
+    post:
+      tags:
+      - TrinoService
+      summary: Replace the coordinator with a new one, e.g. when it is down or out
+        of memory. Running queries fail; workers and catalogs reconnect on their own.
+      operationId: restartTrinoClusterCoordinator
+      parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ''
+        '400':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BusinessError'
+        '401':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthenticationError'
+        '403':
+          description: No privilege
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnauthorizedError'
+        '404':
+          description: Not Found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotFoundError'
+        '409':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConflictError'
+        '500':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TechnicalError'
+        default:
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SqlDiagnosticError'
+  /api/v1/clusters/{name}/failures:
+    get:
+      tags:
+      - TrinoService
+      summary: 'Queries that failed in the last minutes (default 15, at most 60),
+        newest first, with why: cause cluster (the cluster or its storage) or query
+        (the query itself), the error and its message.'
+      operationId: getTrinoClusterRecentFailures
+      parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: minutes
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecentFailures'
+        '400':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BusinessError'
+        '401':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthenticationError'
+        '403':
+          description: No privilege
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnauthorizedError'
+        '404':
+          description: Not Found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotFoundError'
+        '409':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConflictError'
+        '500':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TechnicalError'
+        default:
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SqlDiagnosticError'
 components:
   schemas:
     AuthenticationError:
@@ -1673,6 +1800,53 @@ components:
         spilledBytes:
           type: integer
           format: int64
+    RecentFailure:
+      required:
+      - queryId
+      - user
+      - cause
+      - query
+      type: object
+      properties:
+        queryId:
+          type: string
+        failedAt:
+          type: string
+          format: date-time
+        user:
+          type: string
+        accountId:
+          type: string
+        cause:
+          type: string
+        errorName:
+          type: string
+        errorType:
+          type: string
+        message:
+          type: string
+        query:
+          type: string
+    RecentFailures:
+      required:
+      - minutes
+      - clusterCaused
+      - queryCaused
+      type: object
+      properties:
+        minutes:
+          type: integer
+          format: int32
+        clusterCaused:
+          type: integer
+          format: int32
+        queryCaused:
+          type: integer
+          format: int32
+        failures:
+          type: array
+          items:
+            $ref: '#/components/schemas/RecentFailure'
     ReportDefect:
       type: object
     RequestSupport:
