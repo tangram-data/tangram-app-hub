@@ -67,11 +67,14 @@ Use **Start / Stop** on the instance page. Stopping ends running queries; start 
 instance again when you need it. **Instance settings** controls compute sizing and
 optional auto-stop.
 
+After an app upgrade, a running instance keeps its old engine until it next starts or its
+settings change. Stop and start it to move it to the new engine right away.
+
 ## Versions
 
 | Component | Version |
 |---|---|
-| Engine | DuckDB 2.0.0 (JDBC `org.duckdb:duckdb_jdbc` 2.0.0.0) |
+| Engine | DuckDB 2.0.1 in a Rust server, with an embedded Sail for Delta updates, deletes and merges |
 | Pre-installed extensions | `iceberg`, `delta`, `ducklake`, `httpfs`, `aws`, `azure`, `postgres`, `avro` |
 | Delta Lake | DuckDB `delta` extension, against the Delta app's catalog (Delta Kernel 4.3.1) |
 
