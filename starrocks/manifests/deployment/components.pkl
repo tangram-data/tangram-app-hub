@@ -12,7 +12,7 @@ local bucketSecrets = deps.bucketClaim.secrets()
   recommendedReplica = 1
   containers = List(new deployment.ContainerMeta {
     name = "starrocks-server"
-    image = "ghcr.io/tangram-data/tangram-starrocks-server:1.1.4"
+    image = "ghcr.io/tangram-data/tangram-starrocks-server:1.1.5@sha256:f1c9524dcda0c614beddd9765a7232a060dc32059d4fa56b72d6144e9b00ea6d"
   })
   observability = new deployment.ComponentObservability {
     traces = "otlp"
