@@ -12,8 +12,10 @@ your tables can live in Iceberg, Delta Lake or a DuckLake catalog.
 ## Create an instance
 
 1. Install Duckling from App Hub and open the app.
-2. Choose **Create instance**, enter a name and select CPU and memory. Memory must
-   be at least **1 GB**. Optionally enable auto-stop when idle.
+2. Choose **Create instance**, enter a name and select CPU and memory. New instances
+   start at **256 MB**, the smallest size allowed. When a query needs more memory, the
+   instance grows on its own, up to four times its size. Optionally enable auto-stop
+   when idle.
 3. Wait until the instance is ready, then choose it as the engine in Tangram SQL.
 4. Run a connection check:
 

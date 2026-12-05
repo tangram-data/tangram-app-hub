@@ -11,7 +11,7 @@ local storageBucket = deps.storageBucketClaim.bucket()
   recommendedReplica = 3
   containers = List(new deployment.ContainerMeta {
     name = "duckling-service-server"
-    image = "ghcr.io/tangram-data/tangram-duckling-app:1.0.3@sha256:7d11a37efdd1c29693cba22ddc24e493c54e6090ccce50078fcd5a5d7aeaa73f"
+    image = "ghcr.io/tangram-data/tangram-duckling-app:1.0.4@sha256:649359658a352a4bc65287cf515571121496786487e68c1ef47b93f37712c0f8"
   })
   observability = new deployment.ComponentObservability {
     traces = "otlp"
