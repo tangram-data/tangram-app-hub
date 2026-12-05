@@ -181,9 +181,9 @@ apply. Reads only.
 - Per-user login: each person reads with their own Snowflake login and its role (Snowflake's catalog accepts the
   login as is). With `oauthRole` set, Tangram first asks the catalog for a token for that role.
 
-### Reading Snowflake Iceberg tables from ClickHouse, StarRocks and Trino
+### Reading Snowflake Iceberg tables from ClickHouse, StarRocks, Trino, Sail and Spark
 
-ClickHouse, StarRocks and Trino engines can read the same tables, also without a Snowflake warehouse. Row filters and column
+ClickHouse, StarRocks, Trino, Sail and Spark engines can read the same tables, also without a Snowflake warehouse. Row filters and column
 masks apply. Reads only. Your Snowflake login or token never reaches these engines:
 
 - ClickHouse: Tangram's SQL gateway asks Snowflake's catalog for the table and passes ClickHouse only the short-lived
@@ -192,6 +192,8 @@ masks apply. Reads only. Your Snowflake login or token never reaches these engin
   one table only and stops answering when the query ends.
 - Trino: the cluster has one catalog that points at the SQL gateway and holds no credential; each query carries a
   short-lived pass for its own tables only.
+- Sail and Spark: like StarRocks, each query gets a temporary catalog that points at the SQL gateway and is removed
+  when the query ends. Sail needs Sail app 0.1.14 or later.
 
 ## References
 
