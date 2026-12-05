@@ -12,7 +12,7 @@ local dbSecrets = deps.databaseClaim.secrets()
   containers =
     List(new deployment.ContainerMeta {
       name = "kafka-server"
-      image = "ghcr.io/tangram-data/tangram-kafka-operator:1.0.10"
+      image = "ghcr.io/tangram-data/tangram-kafka-operator:1.0.11@sha256:0cd2da397a94aeaa88666caf600586cecc066b4a7bfe8d2102751f7bc36ab1da"
     })
   observability = new deployment.ComponentObservability {
     traces = "otlp"
