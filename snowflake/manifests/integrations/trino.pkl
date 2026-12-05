@@ -1,0 +1,18 @@
+import "@tangram-app-manifest/integration.pkl" as integration
+
+// Trino reads Snowflake-managed Iceberg tables through the SQL gateway's relay of Snowflake's Iceberg REST catalog
+// (Horizon): the cluster's relay catalog holds no credential, each query sends a handle that ends with it.
+trinoQueryable = new integration.IntegrationImplementation {
+  interface = new integration.AppIntegrationInterface {
+    app     = integration.TANGRAM_SQL_APP
+    name    = "queryable/trino"
+    version = "v1"
+  }
+  implementationType = "com.snowflake/snowflake/IcebergTable/v1"
+  implementationSpec = new Dynamic {
+    className = "ai.tangram.os.snowflake.sql.trino.SnowflakeIcebergTrinoSqlQuerySupport"
+    lib       = new Dynamic { name = "snowflake-trino"; version = "0.1.0" }
+  }
+}
+
+implementations: List<integration.IntegrationImplementation> = List(trinoQueryable)
