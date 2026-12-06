@@ -38,6 +38,9 @@ an application without first creating an interactive cluster.
 Replace `sales.orders` with a table you can access. Each cluster is a separate SQL
 engine; several can run in one workspace.
 
+To read Snowflake-managed Iceberg tables, install the Snowflake connector (0.1.1 or
+later) and see its README. Running clusters pick this up after a restart.
+
 ## Give compute access to data
 
 The cluster page shows its service account. Applications have their own accounts.

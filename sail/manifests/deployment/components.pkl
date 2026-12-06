@@ -11,7 +11,7 @@ local storageBucket = deps.bucketClaim.bucket()
   recommendedReplica = 1
   containers = List(new deployment.ContainerMeta {
     name = "sail-server"
-    image = "ghcr.io/tangram-data/tangram-sail-server:0.1.15@sha256:3a1e9fa2db6b25ac3d06bb3042d4c51b2b1d1e008f01c61d6fb80171f57be8b9"
+    image = "ghcr.io/tangram-data/tangram-sail-server:0.1.17@sha256:d973a083e26b1ac72f6f12a72096bc9de4f6f9c917ee37be1ef9f7cbfbeba83a"
   })
   observability = new deployment.ComponentObservability {
     traces = "otlp"
@@ -32,8 +32,12 @@ sailManager: deployment.AppComponentSpec = new deployment.AppComponentSpec {
         "TANGRAM_DATA_OS_WORKSPACE", deploymentRuntime.context.workspace,
         "K8S_NAMESPACE", deploymentRuntime.context.k8sNamespace,
         "TANGRAM_CORE_SERVICE_URI", deploymentRuntime.context.tangramOSPublicUrl,
-        // Sail fork build (branch rebase/lineage-listener): vended credentials, streaming, Kafka, the Sail UI.
-        "SAIL_IMAGE", "ghcr.io/tangram-data/sail:0.7.2-streaming.7@sha256:515edbb08beef618080a230b6dc2324016d49832efd46b50968f700e87358889",
+        // Sail fork build (branch feat/duckling-embed e1a72c589): vended credentials, streaming, Kafka, the Sail UI,
+        // tokenless catalog-relay attach and DETACH CATALOG.
+        "SAIL_IMAGE", "ghcr.io/tangram-data/sail:0.7.2-streaming.8@sha256:b9c88b2d8b3f1c8e7f898cf42768c147884770dbbe7b593ec9d8660d53102d1e",
+        // Tokenless ATTACH CATALOG only to the SQL gateway's relay (http://<these networks>:9203/iceberg-relay);
+        // each statement's relay handle is 256-bit. Needs streaming.8 or later: older engines reject it.
+        "SAIL_CATALOG_RELAY_NETWORKS", "10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,100.64.0.0/10",
         "BUCKET_NAME", storageBucket.name,
         "SAIL_APP_JDBC_URL", "jdbc:postgresql://\(database.host):\(database.port)/\(database.name)",
         "SAIL_APP_JDBC_USER", dbSecrets.user,
