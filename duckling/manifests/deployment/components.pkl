@@ -11,7 +11,7 @@ local storageBucket = deps.storageBucketClaim.bucket()
   recommendedReplica = 3
   containers = List(new deployment.ContainerMeta {
     name = "duckling-service-server"
-    image = "ghcr.io/tangram-data/tangram-duckling-app:1.0.4@sha256:649359658a352a4bc65287cf515571121496786487e68c1ef47b93f37712c0f8"
+    image = "ghcr.io/tangram-data/tangram-duckling-app:1.0.5@sha256:858138964e6450ba7bf9d356798b9c8b8078ca79e0f6f8c48492461f15375e26"
   })
   observability = new deployment.ComponentObservability {
     traces = "otlp"
@@ -33,7 +33,7 @@ ducklingService: deployment.AppComponentSpec = new deployment.AppComponentSpec {
         "DUCK_LAKE_STORAGE_BUCKET", storageBucket.name,
         "K8S_NAMESPACE", deploymentRuntime.context.k8sNamespace,
         // the Rust engine every instance runs
-        "DUCKLING_IMAGE", "ghcr.io/tangram-data/tangram-duckling-rs:0.1.0@sha256:3db9735e9de6768243afc539a84acc87488fd00faff7f72ce9134076fa379dff",
+        "DUCKLING_IMAGE", "ghcr.io/tangram-data/tangram-duckling-rs:0.1.1@sha256:91a5ddd3f0d53947a8adfdf92807857c7ac8485cbc2ee2bd007ddd89ecf4e77a",
         "DUCKLING_JDBC_URL", "jdbc:postgresql://\(database.host):\(database.port)/\(database.name)",
         "DUCKLING_JDBC_USER", dbSecrets.user,
         "DUCKLING_JDBC_PASSWORD",
