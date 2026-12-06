@@ -10,7 +10,7 @@ databricksImport = new integration.IntegrationImplementation {
   implementationType = "com.databricks/databricks"
   implementationSpec = new Dynamic {
     className = "ai.tangram.os.databricks.DatabricksResourceImport"
-    lib       = new Dynamic { name = "databricks-import"; version = "1.0.0" }
+    lib       = new Dynamic { name = "databricks-import"; version = "1.0.1" }
   }
 }
 

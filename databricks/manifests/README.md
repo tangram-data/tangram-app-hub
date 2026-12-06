@@ -49,8 +49,8 @@ filters and column masks apply as for any other table.
 | Table | Engines |
 |---|---|
 | Managed Iceberg | All of the above, through Unity Catalog's Iceberg REST catalog |
-| Delta with UniForm (Iceberg reads) | All of the above; Duckling reads it as Delta |
-| Plain Delta | Duckling, with Unity Catalog's temporary table credentials |
+| Delta with UniForm (Iceberg reads) | All of the above; Duckling, Sail, Spark and Trino read it as Delta |
+| Plain Delta | Duckling, Sail, Spark and Trino, with Unity Catalog's temporary table credentials |
 
 Unity Catalog only hands out storage access when all of these hold:
 
