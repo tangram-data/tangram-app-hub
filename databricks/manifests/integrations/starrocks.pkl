@@ -1,0 +1,18 @@
+import "@tangram-app-manifest/integration.pkl" as integration
+
+// StarRocks reads Unity Catalog Iceberg tables (managed Iceberg, UniForm) through a per-statement catalog on the SQL
+// gateway's relay of Unity Catalog's Iceberg REST catalog; the catalog token stays in the gateway.
+starrocksQueryable = new integration.IntegrationImplementation {
+  interface = new integration.AppIntegrationInterface {
+    app     = integration.TANGRAM_SQL_APP
+    name    = "queryable/starrocks"
+    version = "v1"
+  }
+  implementationType = "com.databricks/databricks/Table/v1"
+  implementationSpec = new Dynamic {
+    className = "ai.tangram.os.databricks.sql.starrocks.DatabricksIcebergStarRocksSqlQuerySupport"
+    lib       = new Dynamic { name = "databricks-starrocks"; version = "0.1.0" }
+  }
+}
+
+implementations: List<integration.IntegrationImplementation> = List(starrocksQueryable)

@@ -1,0 +1,19 @@
+import "@tangram-app-manifest/integration.pkl" as integration
+
+// Trino reads Unity Catalog Iceberg tables (managed Iceberg, UniForm) through the SQL gateway's relay of Unity
+// Catalog's Iceberg REST catalog: the cluster's relay catalog holds no credential, each query sends a handle that ends
+// with it.
+trinoQueryable = new integration.IntegrationImplementation {
+  interface = new integration.AppIntegrationInterface {
+    app     = integration.TANGRAM_SQL_APP
+    name    = "queryable/trino"
+    version = "v1"
+  }
+  implementationType = "com.databricks/databricks/Table/v1"
+  implementationSpec = new Dynamic {
+    className = "ai.tangram.os.databricks.sql.trino.DatabricksIcebergTrinoSqlQuerySupport"
+    lib       = new Dynamic { name = "databricks-trino"; version = "0.1.0" }
+  }
+}
+
+implementations: List<integration.IntegrationImplementation> = List(trinoQueryable)

@@ -40,6 +40,31 @@ appear in the workspace. SQL warehouses should also appear as imported resources
 To query the data, create a Tangram SQL catalog for the imported Databricks data and
 select an available engine that supports it.
 
+## Query Unity Catalog tables from Tangram engines
+
+Duckling, ClickHouse, StarRocks, Trino, Sail and Spark can read imported Unity Catalog
+tables directly from storage, so no Databricks warehouse runs. Tangram grants, row
+filters and column masks apply as for any other table.
+
+| Table | Engines |
+|---|---|
+| Managed Iceberg | All of the above, through Unity Catalog's Iceberg REST catalog |
+| Delta with UniForm (Iceberg reads) | All of the above; Duckling reads it as Delta |
+| Plain Delta | Duckling, with Unity Catalog's temporary table credentials |
+
+Unity Catalog only hands out storage access when all of these hold:
+
+1. **External data access** is on for the metastore (Catalog Explorer → metastore
+   details), and the token's user has `EXTERNAL USE SCHEMA` on the schema or catalog,
+   for example ``GRANT EXTERNAL USE SCHEMA ON CATALOG main TO `user@example.com` ``.
+2. The tables live in **your own cloud storage**. Tables on Databricks default storage
+   (serverless workspaces' default catalog) can't be read outside Databricks; create the
+   catalog with a managed location on your own bucket.
+3. The table has no Databricks row filter or column mask (use Tangram's instead).
+
+The token never reaches the engines: the SQL gateway keeps it and gives engines a
+per-query catalog endpoint or short-lived storage credentials for one table.
+
 ## If something is missing
 
 - **Authentication fails:** check that the PAT is valid and belongs to a user with access
@@ -49,3 +74,5 @@ select an available engine that supports it.
 - **No warehouses appear:** check that the same user can list the workspace's SQL warehouses.
 - **Endpoint is rejected:** enter the workspace URL, rather than an account-console URL
   or a URL ending in a REST API path.
+- **"cannot be accessed from outside of Databricks" or "EXTERNAL USE SCHEMA":** see the
+  three conditions under "Query Unity Catalog tables from Tangram engines".

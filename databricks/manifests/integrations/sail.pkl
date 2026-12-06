@@ -1,0 +1,19 @@
+import "@tangram-app-manifest/integration.pkl" as integration
+
+// Sail and Spark clusters read Unity Catalog Iceberg tables (managed Iceberg, UniForm) through a per-statement catalog
+// on the SQL gateway's relay of Unity Catalog's Iceberg REST catalog; it holds no credential and is detached after the
+// statement.
+sailQueryable = new integration.IntegrationImplementation {
+  interface = new integration.AppIntegrationInterface {
+    app     = integration.TANGRAM_SQL_APP
+    name    = "queryable/spark"
+    version = "v1"
+  }
+  implementationType = "com.databricks/databricks/Table/v1"
+  implementationSpec = new Dynamic {
+    className = "ai.tangram.os.databricks.sql.sail.DatabricksIcebergSailSqlQuerySupport"
+    lib       = new Dynamic { name = "databricks-sail"; version = "0.1.0" }
+  }
+}
+
+implementations: List<integration.IntegrationImplementation> = List(sailQueryable)

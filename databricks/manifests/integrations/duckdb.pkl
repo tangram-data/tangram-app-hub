@@ -1,5 +1,7 @@
 import "@tangram-app-manifest/integration.pkl" as integration
 
+// DuckDB (Duckling) reads Unity Catalog tables: Iceberg tables through the SQL gateway's relay of Unity Catalog's
+// Iceberg REST catalog, Delta tables by location with Unity Catalog's temporary table credentials.
 tableQueryable = new integration.IntegrationImplementation {
   interface = new integration.AppIntegrationInterface {
     app     = integration.TANGRAM_SQL_APP
@@ -9,7 +11,7 @@ tableQueryable = new integration.IntegrationImplementation {
   implementationType = "com.databricks/databricks/Table/v1"
   implementationSpec = new Dynamic {
     className = "ai.tangram.os.databricks.sql.duckdb.DatabricksTableDuckDbQuerySupport"
-    lib       = new Dynamic { name = "databricks-duckdb"; version = "1.0.0" }
+    lib       = new Dynamic { name = "databricks-duckdb"; version = "1.0.1" }
   }
 }
 

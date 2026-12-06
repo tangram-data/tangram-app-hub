@@ -1,0 +1,18 @@
+import "@tangram-app-manifest/integration.pkl" as integration
+
+// ClickHouse reads Unity Catalog Iceberg tables (managed Iceberg, UniForm) with the storage credentials Unity
+// Catalog's Iceberg REST catalog vends; the catalog token stays in the SQL gateway.
+clickhouseQueryable = new integration.IntegrationImplementation {
+  interface = new integration.AppIntegrationInterface {
+    app     = integration.TANGRAM_SQL_APP
+    name    = "queryable/clickhouse"
+    version = "v1"
+  }
+  implementationType = "com.databricks/databricks/Table/v1"
+  implementationSpec = new Dynamic {
+    className = "ai.tangram.os.databricks.sql.clickhouse.DatabricksIcebergClickHouseSqlQuerySupport"
+    lib       = new Dynamic { name = "databricks-clickhouse"; version = "0.1.0" }
+  }
+}
+
+implementations: List<integration.IntegrationImplementation> = List(clickhouseQueryable)

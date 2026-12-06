@@ -314,6 +314,19 @@ paths:
             application/json:
               schema:
                 type: object
+  /api/2.1/unity-catalog/metastore_summary:
+    get:
+      tags:
+        - Metastores
+      summary: Gets information about the metastore assigned to the workspace.
+      operationId: getMetastoreSummary
+      responses:
+        '200':
+          description: 'The metastore summary.'
+          content:
+            application/json:
+              schema:
+                type: object
   /api/2.0/unity-catalog/temporary-table-credentials:
     post:
       tags:

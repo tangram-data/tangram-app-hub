@@ -171,6 +171,14 @@ Catalog = new resources.ResourceTypeDefinition {
         doc = "Returns detailed catalog information."
       },
       new resources.Action {
+        name       = "DescribeMetastore"
+        privilege  = Describe
+        effect     = Stateless
+        idempotent = true
+        doc = "Returns the Unity Catalog metastore of the workspace (its cloud region, used to read table storage)."
+        openApiMapping = new resources.OpenApiMapping { operationId = "getMetastoreSummary" }
+      },
+      new resources.Action {
         name                 = "Drop"
         privilege            = Delete
         effect               = Irreversible
