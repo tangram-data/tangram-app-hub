@@ -35,10 +35,20 @@ SELECT * FROM clickhouse.sales.orders LIMIT 10;
 The result should show up to ten rows from your existing table. Replace the catalog,
 database and table names with your own.
 
+## Keep the catalog in sync
+
+Tangram re-reads the instance on a schedule (every 10 minutes by default) and adds new
+databases, tables and views, updates changed columns and comments, and removes dropped ones.
+An app admin can click **Sync now** or change the schedule in the app's catalog sync
+section. If a sync would remove most of the catalog at once (usually lost privileges),
+the removals wait until an admin confirms them.
+
 ## If the connection fails
 
 - **Cannot connect:** check the HTTP(S) URL, port and network access from Tangram.
 - **Authentication fails:** check the `user` and `password` secrets.
 - **Import fails or tables are missing:** check the configured account's privileges.
-  Import reads `system.databases`, `system.tables` and each table's schema.
+  Import and sync read `system.databases`, `system.tables`, `system.columns` and each
+  table's schema. A table whose schema the account can't read is listed without columns
+  and tried again later.
 - **A workspace user is denied access:** check their engine and dataset permissions in Tangram.

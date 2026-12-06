@@ -10,7 +10,7 @@ clickhouseImport = new integration.IntegrationImplementation {
   implementationType = "com.clickhouse/clickhouse"
   implementationSpec = new Dynamic {
     className = "ai.tangram.os.clickhouse.ClickhouseResourceImport"
-    lib       = new Dynamic { name = "clickhouse-import"; version = "1.0.0" }
+    lib       = new Dynamic { name = "clickhouse-import"; version = "1.0.1" }
   }
 }
 
