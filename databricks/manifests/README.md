@@ -50,7 +50,9 @@ filters and column masks apply as for any other table.
 |---|---|
 | Managed Iceberg | All of the above, through Unity Catalog's Iceberg REST catalog |
 | Delta with UniForm (Iceberg reads) | All of the above; Duckling, ClickHouse, StarRocks, Sail, Spark and Trino read it as Delta |
-| Plain Delta | All of the above, with Unity Catalog's temporary table credentials (ClickHouse: tables on S3 only) |
+| Plain Delta | All of the above, with Unity Catalog's temporary table credentials |
+
+ClickHouse reads tables stored on S3 only, in every row above.
 
 Unity Catalog only hands out storage access when all of these hold:
 
